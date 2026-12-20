@@ -216,6 +216,18 @@ Key RAG concepts to notice:
 - **No auth / multi-user isolation**: intended as a local/dev project.
 - **No evaluation harness yet**: next step is adding RAGAS-style evaluation.
 
+## Project traceability (step-by-step)
+
+This repo is documented as milestones so the evolution is clear:
+
+- `step/01-mvp-rag-pipeline` (`2c3c2f1`) — MVP RAG pipeline
+- `step/02-docs-readme` (`daa6f7b`) — README/architecture docs
+- `step/03-grounded-rag-ui` (`9d3dfc3`) — grounded answers, citations, UI, doc management
+- `step/04-ocr-fallback` (`34e5102`) — OCR fallback for scanned PDFs
+- `step/05-hybrid-retrieval` (next) — BM25 + vector hybrid retrieval
+
+See `docs/TRACEABILITY.md` for the full step log.
+
 ## Roadmap
 
 - [x] OCR fallback for scanned PDFs
@@ -228,6 +240,7 @@ Key RAG concepts to notice:
 ## Safety note
 
 Do not commit `.env` files or API keys. This repo includes `.env.example`; keep real secrets local.
+
 
 
 
