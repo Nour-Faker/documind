@@ -1,11 +1,11 @@
-fastapi
-uvicorn
-chromadb
-pypdf
-ollama
-langchain-text-splitters
-pydantic
-python-multipart
-sentence-transformers
+﻿fastapi==0.115.6
+uvicorn==0.34.0
+chromadb==0.6.3
+pypdf==5.3.0
+ollama==0.4.7
+langchain-text-splitters==0.3.5
+pydantic==2.10.6
+python-multipart==0.0.20
+sentence-transformers==3.4.1
 --extra-index-url https://download.pytorch.org/whl/cpu
 torch

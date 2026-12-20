@@ -1,18 +1,18 @@
-FROM python:3.11-slim
+﻿FROM python:3.11-slim
 
 WORKDIR /app
 
-# Install CPU-only torch first
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+
+# Install CPU-only torch first (keeps image smaller and avoids CUDA wheels).
 RUN pip install --no-cache-dir --timeout=300 \
     torch --index-url https://download.pytorch.org/whl/cpu
 
-# Install all dependencies
-RUN pip install --no-cache-dir --timeout=300 \
-    fastapi uvicorn chromadb pypdf ollama \
-    langchain-text-splitters pydantic python-multipart \
-    sentence-transformers
+COPY requirements.txt .
+RUN pip install --no-cache-dir --timeout=300 -r requirements.txt
 
-# Download the reranker model at build time
+# Pre-download reranker model at build time so first query is fast.
 RUN python -c "from sentence_transformers import CrossEncoder; CrossEncoder('cross-encoder/ms-marco-MiniLM-L-6-v2')"
 
 COPY . .

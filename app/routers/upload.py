@@ -1,35 +1,51 @@
-import uuid
-from fastapi import APIRouter, UploadFile, File, HTTPException
-from app.services.pdf import extract_text
+﻿import uuid
+from typing import Dict, List, Optional
+
+from fastapi import APIRouter, File, HTTPException, UploadFile
+
+from app.models import DocumentInfo, DocumentListResponse, UploadResponse
 from app.services.chunker import chunk_text
-from app.services.retriever import store_chunks
-from app.models import UploadResponse
+from app.services.pdf import extract_text
+from app.services.retriever import delete_collection, list_documents, store_chunks
 
 router = APIRouter()
 
+
 @router.post("/upload", response_model=UploadResponse, status_code=201)
 async def upload_pdf(file: UploadFile = File(...)):
-    if not file.filename.endswith(".pdf"):
-        raise HTTPException(status_code=400, detail="Only PDF files allowed")
+    if not file.filename or not file.filename.lower().endswith(".pdf"):
+        raise HTTPException(status_code=400, detail="Only PDF files are supported.")
 
     try:
-        text = await extract_text(file)
+        text, page_count = await extract_text(file)
     except ValueError as e:
         raise HTTPException(status_code=422, detail=str(e))
 
-    print(f"✅ Extracted {len(text)} characters from {file.filename}")
-
     chunks = chunk_text(text)
-    print(f"✅ Created {len(chunks)} chunks")
+    if not chunks:
+        raise HTTPException(status_code=422, detail="No usable text chunks could be extracted from this PDF.")
 
     doc_id = str(uuid.uuid4())
-
-    # ← pass filename here — this is what was missing
     stored = store_chunks(doc_id, chunks, source_filename=file.filename)
+
+    print(f"[upload] {file.filename}: pages={page_count} chars={len(text)} chunks={stored} doc_id={doc_id}")
 
     return UploadResponse(
         doc_id=doc_id,
         chunks_stored=stored,
         filename=file.filename,
-        message=f"Successfully processed {file.filename}"
+        message=f"Indexed {file.filename} ({page_count} pages, {stored} chunks).",
     )
+
+
+@router.get("/documents", response_model=DocumentListResponse)
+def get_documents():
+    return DocumentListResponse(documents=[DocumentInfo(**d) for d in list_documents()])
+
+
+@router.delete("/documents/{doc_id}")
+def remove_document(doc_id: str):
+    deleted = delete_collection(doc_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Document not found.")
+    return {"status": "deleted", "doc_id": doc_id}

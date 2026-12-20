@@ -1,15 +1,17 @@
-services:
-  rag-api:
+﻿services:
+  app:
     build: .
     ports:
       - "8000:8000"
-    volumes:
-      - ./chroma_db:/app/chroma_db
-      - huggingface_cache:/root/.cache/huggingface
     environment:
-      - PYTHONUNBUFFERED=1
-      - OLLAMA_HOST=http://host.docker.internal:11434
-    restart: unless-stopped
+      - OLLAMA_HOST=${OLLAMA_HOST:-http://host.docker.internal:11434}
+      - CHAT_MODEL=${CHAT_MODEL:-tinyllama}
+      - EMBED_MODEL=${EMBED_MODEL:-nomic-embed-text}
+      - CHROMA_PATH=/app/chroma_db
+    volumes:
+      - chroma_data:/app/chroma_db
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
 
 volumes:
-  huggingface_cache:
+  chroma_data:

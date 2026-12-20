@@ -1,45 +1,39 @@
-import os
-import ollama
+﻿import os
 from typing import List
 
-OLLAMA_HOST = os.getenv("OLLAMA_HOST", "localhost:11434")
-client = ollama.Client(host=f"http://{OLLAMA_HOST}")
+import ollama
 
-def embed_texts(texts):
-    # replace ollama.embeddings with client.embeddings
-    response = client.embeddings(model="nomic-embed-text", prompt=text)
+OLLAMA_HOST = os.getenv("OLLAMA_HOST", "http://localhost:11434")
+if not OLLAMA_HOST.startswith("http"):
+    OLLAMA_HOST = f"http://{OLLAMA_HOST}"
+
+EMBED_MODEL = os.getenv("EMBED_MODEL", "nomic-embed-text")
+client = ollama.Client(host=OLLAMA_HOST)
+
+
+def _extract_embedding(response) -> List[float]:
+    """Support both old and new ollama python client response shapes."""
+    if hasattr(response, "embedding"):
+        return list(response.embedding)
+    if isinstance(response, dict):
+        if "embedding" in response:
+            return list(response["embedding"])
+        if "embeddings" in response and response["embeddings"]:
+            return list(response["embeddings"][0])
+    raise ValueError(f"Unexpected embedding response format: {type(response)!r}")
+
 
 def embed_texts(texts: List[str]) -> List[List[float]]:
-    embeddings = []
-    batch_size = 10
-
-    for i in range(0, len(texts), batch_size):
-        batch = texts[i:i + batch_size]
-        for text in batch:
-            response = ollama.embeddings(
-                model="nomic-embed-text",
-                prompt=text
-            )
-            # Handle both old and new ollama response formats
-            if hasattr(response, 'embedding'):
-                emb = response.embedding
-            elif isinstance(response, dict):
-                emb = response["embedding"]
-            else:
-                emb = list(response.embedding)
-            
-            embeddings.append(emb)
-        print(f"✅ Embedded {min(i+batch_size, len(texts))}/{len(texts)} chunks")
-
+    embeddings: List[List[float]] = []
+    total = len(texts)
+    for i, text in enumerate(texts, start=1):
+        response = client.embeddings(model=EMBED_MODEL, prompt=text)
+        embeddings.append(_extract_embedding(response))
+        if i % 10 == 0 or i == total:
+            print(f"[embed] {i}/{total} chunks embedded")
     return embeddings
 
+
 def embed_query(text: str) -> List[float]:
-    response = ollama.embeddings(
-        model="nomic-embed-text",
-        prompt=text
-    )
-    if hasattr(response, 'embedding'):
-        return list(response.embedding)
-    elif isinstance(response, dict):
-        return response["embedding"]
-    return list(response.embedding)
+    response = client.embeddings(model=EMBED_MODEL, prompt=text)
+    return _extract_embedding(response)

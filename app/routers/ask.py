@@ -1,57 +1,104 @@
-from fastapi import APIRouter, HTTPException
+﻿import os
+from typing import List
+
 import ollama
-import os
+from fastapi import APIRouter, HTTPException
+
 from app.models import AskRequest, AskResponse, SourceChunk
-from app.services.retriever import retrieve_chunks
 from app.services.reranker import rerank
+from app.services.retriever import get_collection, retrieve_chunks
 
-OLLAMA_HOST = os.getenv("OLLAMA_HOST", "localhost:11434")
-client = ollama.Client(host=f"http://{OLLAMA_HOST}")
+OLLAMA_HOST = os.getenv("OLLAMA_HOST", "http://localhost:11434")
+if not OLLAMA_HOST.startswith("http"):
+    OLLAMA_HOST = f"http://{OLLAMA_HOST}"
+CHAT_MODEL = os.getenv("CHAT_MODEL", "tinyllama")
 
-def embed_texts(texts):
-    # replace ollama.embeddings with client.embeddings
-    response = client.embeddings(model="nomic-embed-text", prompt=text)
-    
+client = ollama.Client(host=OLLAMA_HOST)
 router = APIRouter()
+
+
+def _build_context(chunks: List[dict]) -> str:
+    parts = []
+    for c in chunks:
+        meta = c.get("metadata", {})
+        page = meta.get("page_number")
+        page_label = f"page {page}" if page is not None else "page ?"
+        source = meta.get("source", "unknown")
+        idx = meta.get("chunk_index", "?")
+        parts.append(
+            f"[Source: {source} | {page_label} | chunk {idx} | similarity={c.get('similarity', 0):.3f}]\n{c['text']}"
+        )
+    return "\n\n---\n\n".join(parts)
+
+
+def _is_grounded(answer: str) -> bool:
+    a = answer.lower()
+    refusal_markers = [
+        "cannot find this information",
+        "can't find this information",
+        "not in the document",
+        "not in the provided context",
+        "context does not contain",
+        "i don't know",
+    ]
+    return not any(m in a for m in refusal_markers)
+
+
+def _style_instruction(style: str) -> str:
+    if style == "simple":
+        return "Explain in simple, plain language. Use short sentences and avoid jargon."
+    if style == "detailed":
+        return "Give a detailed, well-structured answer, but only include facts supported by the context."
+    return "Be clear and concise."
+
 
 @router.post("/ask", response_model=AskResponse)
 def ask_question(request: AskRequest):
+    # Confirm the document exists.
+    try:
+        collection = get_collection(request.doc_id)
+        if collection.count() == 0:
+            raise HTTPException(status_code=404, detail="Document not found or has no indexed chunks.")
+    except HTTPException:
+        raise
+    except Exception:
+        raise HTTPException(status_code=404, detail="Document not found. Upload a PDF first and use its doc_id.")
 
-    # 1. Retrieve top 10 candidates
-    results = retrieve_chunks(
+    candidates = retrieve_chunks(
         doc_id=request.doc_id,
         question=request.question,
-        top_k=10,
-        score_threshold=0.2  # lower threshold — reranker will filter
+        top_k=max(request.top_k * 3, 10),
+        score_threshold=0.15,
     )
 
-    if not results:
-        raise HTTPException(
-            status_code=404,
-            detail="No relevant content found for this question"
+    if not candidates:
+        return AskResponse(
+            answer=(
+                "I cannot find this information in the document. "
+                "Try rephrasing the question, asking a more specific question, or uploading a text-based/OCR'd PDF."
+            ),
+            sources=[],
+            doc_id=request.doc_id,
+            question=request.question,
+            grounded=False,
         )
 
-    # 2. Rerank — pick best 3 from top 10
-    top_results = rerank(
-        query=request.question,
-        chunks=results,
-        top_n=3
+    top_results = rerank(query=request.question, chunks=candidates, top_n=request.top_k)
+    context = _build_context(top_results)
+
+    language_hint = (
+        f"Answer in {request.language}." if request.language else "Answer in the same language as the question."
     )
+    style_hint = _style_instruction(request.answer_style)
 
-    # 3. Build context with rerank scores
-    context_parts = []
-    for i, r in enumerate(top_results):
-        source = r["metadata"].get("source", "unknown")
-        idx = r["metadata"].get("chunk_index", i)
-        context_parts.append(
-            f"[Chunk {idx} | {source}]\n{r['text']}"
-        )
-    context = "\n\n---\n\n".join(context_parts)
+    prompt = f"""You are a careful document assistant for a RAG (Retrieval-Augmented Generation) system.
+Your job is to help a person understand a document by answering their question using ONLY the context below.
 
-    # 4. Build prompt
-    prompt = f"""You are a helpful assistant. Answer the question based ONLY on the context below.
-If the answer is not in the context, say "I cannot find this information in the document."
-Mention which chunk your answer comes from.
+Rules:
+- Use only facts present in the context. Do not use outside knowledge.
+- If the context does not contain the answer, say exactly: "I cannot find this information in the document."
+- When you give an answer, cite the supporting source labels in parentheses, e.g. (page 2, chunk 5).
+- {style_hint} {language_hint}
 
 Context:
 {context}
@@ -60,25 +107,41 @@ Question: {request.question}
 
 Answer:"""
 
-    # 5. Call Ollama
-    response = ollama.chat(
-        model="tinyllama",
-        messages=[{"role": "user", "content": prompt}]
-    )
-    answer = response["message"]["content"]
+    try:
+        response = client.chat(
+            model=CHAT_MODEL,
+            messages=[{"role": "user", "content": prompt}],
+            options={"temperature": 0.1},
+        )
+    except Exception as e:
+        raise HTTPException(
+            status_code=503,
+            detail=(
+                f"LLM request failed ({e}). "
+                f"Make sure Ollama is running and the model '{CHAT_MODEL}' is pulled."
+            ),
+        )
 
-    # 6. Return with rerank scores
+    answer = (response.get("message", {}) or {}).get("content", "").strip()
+    if not answer:
+        answer = "I cannot find this information in the document."
+
+    grounded = _is_grounded(answer)
+
     return AskResponse(
         answer=answer,
         sources=[
             SourceChunk(
                 text=r["text"],
-                chunk_index=r["metadata"].get("chunk_index", i),
-                similarity=r["similarity"],
+                chunk_index=r.get("metadata", {}).get("chunk_index", i),
+                page_number=r.get("metadata", {}).get("page_number"),
+                similarity=r.get("similarity"),
                 rerank_score=r.get("rerank_score"),
-                source=r["metadata"].get("source", "unknown")
+                source=r.get("metadata", {}).get("source", "unknown"),
             )
             for i, r in enumerate(top_results)
         ],
-        doc_id=request.doc_id
+        doc_id=request.doc_id,
+        question=request.question,
+        grounded=grounded,
     )

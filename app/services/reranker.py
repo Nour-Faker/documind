@@ -1,29 +1,41 @@
-from sentence_transformers import CrossEncoder
-from typing import List, Dict
+﻿import os
+from typing import Dict, List
 
-# Load once at startup — don't reload on every request
-reranker = CrossEncoder("cross-encoder/ms-marco-MiniLM-L-6-v2")
+# Lazy-loaded to avoid import-time download/cost when not needed (e.g. tests).
+_reranker = None
+RERANKER_MODEL = os.getenv("RERANKER_MODEL", "cross-encoder/ms-marco-MiniLM-L-6-v2")
+
+
+def _get_reranker():
+    global _reranker
+    if _reranker is None:
+        from sentence_transformers import CrossEncoder
+
+        print(f"[rerank] loading model: {RERANKER_MODEL}")
+        _reranker = CrossEncoder(RERANKER_MODEL)
+    return _reranker
+
 
 def rerank(query: str, chunks: List[Dict], top_n: int = 3) -> List[Dict]:
     if not chunks:
         return []
 
-    # Build pairs of (query, chunk_text) for the cross-encoder
-    texts = [chunk["text"] for chunk in chunks]
-    pairs = [(query, text) for text in texts]
-
-    # Score each pair — cross-encoder reads both together
+    reranker = _get_reranker()
+    pairs = [(query, chunk["text"]) for chunk in chunks]
     scores = reranker.predict(pairs)
 
-    # Attach reranker score to each chunk
     for chunk, score in zip(chunks, scores):
         chunk["rerank_score"] = round(float(score), 4)
 
-    # Sort by reranker score and return top_n
     reranked = sorted(chunks, key=lambda x: x["rerank_score"], reverse=True)
+    selected = reranked[:top_n]
 
-    print(f"✅ Reranked {len(chunks)} chunks → kept top {top_n}")
-    for i, chunk in enumerate(reranked[:top_n]):
-        print(f"  Rank {i+1}: rerank_score={chunk['rerank_score']:.4f}, similarity={chunk['similarity']:.4f}")
+    print(f"[rerank] {len(chunks)} candidates -> top {len(selected)}")
+    for i, chunk in enumerate(selected, start=1):
+        meta = chunk.get("metadata", {})
+        print(
+            f"  {i}. rerank={chunk['rerank_score']:.4f} sim={chunk.get('similarity', 0):.4f} "
+            f"page={meta.get('page_number')} chunk={meta.get('chunk_index')}"
+        )
 
-    return reranked[:top_n]
+    return selected

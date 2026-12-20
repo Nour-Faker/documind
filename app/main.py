@@ -1,34 +1,69 @@
+﻿import os
+from pathlib import Path
+
 from fastapi import FastAPI
-from app.routers import upload, ask
-from app.services.retriever import chroma_client
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+
+from app.routers import ask, upload
+
 app = FastAPI(
     title="RAG PDF Q&A API",
-    description="Upload a PDF, ask questions, get answers grounded in the document.",
-    version="1.0.0"
+    description=(
+        "Upload a PDF, ask questions, and get answers grounded in the document "
+        "with cited source chunks. Runs locally with Ollama + ChromaDB."
+    ),
+    version="1.1.0",
 )
 
-app.include_router(upload.router, prefix="/api/v1", tags=["upload"])
+app.include_router(upload.router, prefix="/api/v1", tags=["documents"])
 app.include_router(ask.router, prefix="/api/v1", tags=["ask"])
+
+STATIC_DIR = Path(__file__).resolve().parent / "static"
+if STATIC_DIR.exists():
+    app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+
+
+@app.get("/", include_in_schema=False)
+def home():
+    index = STATIC_DIR / "index.html"
+    if index.exists():
+        return FileResponse(index)
+    return {"message": "RAG PDF Q&A API. See /docs"}
+
 
 @app.get("/health")
 def health():
-    return {"status": "ok"}
+    return {
+        "status": "ok",
+        "ollama_host": os.getenv("OLLAMA_HOST", "http://localhost:11434"),
+        "chat_model": os.getenv("CHAT_MODEL", "tinyllama"),
+        "embed_model": os.getenv("EMBED_MODEL", "nomic-embed-text"),
+    }
+
 
 @app.get("/debug/{doc_id}")
 def debug_collection(doc_id: str):
+    """Dev helper: inspect indexed chunks for a document."""
+    from app.services.retriever import get_collection
+
     try:
-        collection = chroma_client.get_collection(name=doc_id)
+        collection = get_collection(doc_id)
         count = collection.count()
-        
-        # Get a sample chunk
-        sample = collection.get(limit=2, include=["documents", "embeddings", "metadatas"])
-        
+        sample = collection.get(limit=2, include=["documents", "metadatas"])
+        docs = sample.get("documents") or []
+        metas = sample.get("metadatas") or []
         return {
             "collection_exists": True,
+            "doc_id": doc_id,
             "chunk_count": count,
-            "sample_texts": [d[:100] for d in sample["documents"]],
-            "sample_metadata": sample["metadatas"],
-            "embedding_dimensions": len(sample["embeddings"][0]) if sample["embeddings"] else 0
+            "sample": [
+                {
+                    "text_preview": (d or "")[:160],
+                    "metadata": m,
+                }
+                for d, m in zip(docs, metas)
+            ],
         }
     except Exception as e:
-        return {"collection_exists": False, "error": str(e)}
+        return {"collection_exists": False, "doc_id": doc_id, "error": str(e)}

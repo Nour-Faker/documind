@@ -1,251 +1,229 @@
-<div align="center">
+﻿# RAG PDF Q&A API
 
-<img src="https://capsule-render.vercel.app/api?type=waving&color=0:c084fc,50:818cf8,100:38bdf8&height=200&section=header&text=RAG%20PDF%20Q%26A%20API&fontSize=52&fontColor=ffffff&animation=fadeIn&fontAlignY=38&desc=Upload%20any%20PDF.%20Ask%20anything.%20Get%20grounded%20answers%20with%20sources.&descAlignY=60&descSize=16&descColor=e9d5ff" />
+A local-first **Retrieval-Augmented Generation (RAG)** API: upload a PDF, ask questions in plain language, and get answers grounded in the document with cited source chunks (page, chunk, similarity, rerank score).
 
-</div>
+Built to understand the RAG pipeline end-to-end (not as a LangChain black box) and to be useful for a real human problem: **making long PDFs searchable and answerable without reading the whole thing**.
 
-<div align="center">
+> Real-world use cases: student course packs / lecture notes, NGO reports, policy briefs, medical leaflets, product manuals, HR policies, legal/contract summaries, research papers.
 
-![FastAPI](https://img.shields.io/badge/FastAPI-c084fc?style=for-the-badge&logo=fastapi&logoColor=white)
-![ChromaDB](https://img.shields.io/badge/ChromaDB-818cf8?style=for-the-badge)
-![Ollama](https://img.shields.io/badge/Ollama-7dd3fc?style=for-the-badge)
-![Docker](https://img.shields.io/badge/Docker-a855f7?style=for-the-badge&logo=docker&logoColor=white)
-![Python](https://img.shields.io/badge/Python_3.11-f9a8d4?style=for-the-badge&logo=python&logoColor=white)
+## What makes this useful
 
-</div>
+- **Grounded answers**: the LLM is instructed to answer only from retrieved context and to say when the answer is not in the document.
+- **Source citations**: every answer returns the exact chunks used (page number, chunk index, similarity score, reranker score).
+- **Local & private**: runs with Ollama + ChromaDB; your documents don't leave your machine.
+- **Simple API + small web UI**: upload and ask from `/` or integrate via `/docs`.
 
----
+## How it works (RAG pipeline)
 
-## What This Is
+```text
+PDF
+  -> text extraction (pypdf, page-aware)
+  -> chunking (recursive, overlap, page metadata preserved)
+  -> embeddings (nomic-embed-text via Ollama)
+  -> vector store (ChromaDB, cosine distance)
 
-A production-grade **Retrieval Augmented Generation (RAG)** API built from scratch — not a LangChain wrapper, not a tutorial copy.
-
-Upload any PDF. Ask a question in natural language. Get an answer grounded in your document with exact source citations and similarity scores. Runs **100% locally** — no OpenAI key, no cloud costs, no data leaves your machine.
-
----
-
-## Architecture
-
-```
-                        INDEXING (offline)
-┌─────────┐    ┌──────────────┐    ┌─────────────────┐    ┌────────────┐
-│   PDF   │───▶│ Text Extract │───▶│ Recursive Chunk │───▶│  Nomic     │
-│  Upload │    │   (pypdf)    │    │  (500t / 50t    │    │  Embed     │
-└─────────┘    └──────────────┘    │   overlap)      │    │  (Ollama)  │
-                                   └─────────────────┘    └─────┬──────┘
-                                                                 │
-                                                          ┌──────▼──────┐
-                                                          │  ChromaDB   │
-                                                          │  (cosine)   │
-                                                          └─────────────┘
-
-                        QUERYING (per request)
-┌──────────┐    ┌──────────────┐    ┌─────────────┐    ┌────────────────┐
-│ Question │───▶│  Embed Query │───▶│ Vector Search│───▶│ Cross-Encoder  │
-└──────────┘    │  (Ollama)    │    │  top-10      │    │  Reranker      │
-                └──────────────┘    └─────────────┘    │  → top-3       │
-                                                        └───────┬────────┘
-                                                                │
-                                                        ┌───────▼────────┐
-                                                        │  Ollama LLM    │
-                                                        │  (tinyllama)   │
-                                                        └───────┬────────┘
-                                                                │
-                                                        ┌───────▼────────┐
-                                                        │ Answer +       │
-                                                        │ Sources +      │
-                                                        │ Scores         │
-                                                        └────────────────┘
+Question
+  -> embed question
+  -> retrieve top candidates from Chroma
+  -> rerank candidates with a cross-encoder (better relevance than vector-only)
+  -> build grounded prompt with cited context
+  -> local LLM answer (Ollama)
+  -> answer + sources + grounded flag
 ```
 
----
+## Tech stack
 
-## Why I Built It This Way
-
-Most RAG tutorials use LangChain abstractions that hide what's actually happening. I built every layer manually to understand — and control — the tradeoffs:
-
-**Chunking:** Used `RecursiveCharacterTextSplitter` instead of fixed-size splitting. Fixed-size splits sentences mid-way and destroys context. Recursive splitting respects paragraph → sentence → word boundaries.
-
-**Cosine distance:** ChromaDB defaults to L2 distance. I explicitly set `hnsw:space: cosine` because embedding similarity is angular, not Euclidean. Without this, retrieval produces garbage scores.
-
-**Reranking:** Vector similarity ≠ relevance. I retrieve top-10 by embedding similarity, then pass them through a cross-encoder (`ms-marco-MiniLM-L-6-v2`) that reads query + chunk together and reranks by true relevance. The top-3 go to the LLM.
-
-**Local-first:** Everything runs via Ollama. No external API calls. No rate limits. No cost. Works offline.
-
----
-
-## Stack
-
-| Layer | Technology | Why |
+| Layer | Tool | Why |
 |---|---|---|
-| API framework | FastAPI | async, typed, auto-docs |
-| PDF extraction | pypdf | lightweight, no Java dependency |
-| Chunking | langchain-text-splitters | recursive splitting respects boundaries |
-| Embeddings | nomic-embed-text (Ollama) | free, local, strong quality |
-| Vector DB | ChromaDB | persistent, cosine distance, zero infra |
-| Reranking | cross-encoder/ms-marco-MiniLM-L-6-v2 | improves precision over raw vector search |
-| LLM | tinyllama (Ollama) | free, local, fast on CPU |
-| Deployment | Docker + docker-compose | reproducible, one-command run |
+| API | FastAPI | Typed, fast, auto-docs |
+| PDF extraction | pypdf | Lightweight text extraction |
+| Chunking | langchain-text-splitters | Recursive splitting respects boundaries |
+| Embeddings | `nomic-embed-text` (Ollama) | Local, good quality |
+| Vector DB | ChromaDB | Persistent local vector search (cosine) |
+| Reranking | `cross-encoder/ms-marco-MiniLM-L-6-v2` | Improves relevance over raw vector similarity |
+| LLM | Ollama (default `tinyllama`) | Local inference, swappable model |
+| UI | Small static HTML page | No frontend build step |
 
----
+## Quick start
 
-## Quick Start
+### 1) Prerequisites
 
-### Prerequisites
+- Python 3.11+ (for local run) or Docker
+- [Ollama](https://ollama.com/) running locally
 
-Install [Ollama](https://ollama.ai) and pull the required models:
+Pull the models:
 
 ```bash
 ollama pull nomic-embed-text
 ollama pull tinyllama
 ```
 
-### Run with Docker
+> You can swap `tinyllama` for a stronger local model (e.g. `llama3.2`, `mistral`, `qwen2.5`) by setting `CHAT_MODEL`.
 
-```bash
-git clone https://github.com/Nour-Faker/rag-api
-cd rag-api
-docker compose up --build
-```
-
-> First build takes ~5 minutes (downloads PyTorch CPU + reranker model).
-> Subsequent starts are instant — everything is cached.
-
-API: `http://localhost:8000`
-Swagger UI: `http://localhost:8000/docs`
-
-### Run locally (without Docker)
+### 2) Run locally
 
 ```bash
 python -m venv venv
-.\venv\Scripts\activate        # Windows
-source venv/bin/activate       # Mac/Linux
+# Windows
+.\venv\Scripts\activate
+# macOS/Linux
+# source venv/bin/activate
 
 pip install -r requirements.txt
-python -m uvicorn app.main:app --reload
+cp .env.example .env   # optional (defaults work)
+
+uvicorn app.main:app --reload
 ```
 
----
+Open:
+- Web UI: http://localhost:8000/
+- Swagger: http://localhost:8000/docs
+- Health: http://localhost:8000/health
 
-## API Reference
+### 3) Run with Docker
 
-### `POST /api/v1/upload` — Index a PDF
+```bash
+docker compose up --build
+```
+
+Notes:
+- The compose file points the container to Ollama on your host via `host.docker.internal`.
+- Chroma data is persisted in a Docker volume (`chroma_data`).
+- The first build can take a while because it installs PyTorch (CPU) and downloads the reranker model.
+
+## API
+
+### Upload/index a PDF
 
 ```bash
 curl -X POST http://localhost:8000/api/v1/upload \
-  -F "file=@your_document.pdf"
+  -F "file=@document.pdf"
 ```
 
-**Response:**
+Response:
 ```json
 {
-  "doc_id": "ff865a92-06e2-4933-be87-b7ecda3f3275",
+  "doc_id": "uuid",
   "chunks_stored": 87,
-  "filename": "your_document.pdf",
-  "message": "Successfully processed your_document.pdf"
+  "filename": "document.pdf",
+  "message": "Indexed document.pdf (12 pages, 87 chunks)."
 }
 ```
 
-Save the `doc_id` — you need it to query this document.
-
----
-
-### `POST /api/v1/ask` — Ask a Question
+### Ask a question
 
 ```bash
 curl -X POST http://localhost:8000/api/v1/ask \
   -H "Content-Type: application/json" \
   -d '{
-    "doc_id": "ff865a92-06e2-4933-be87-b7ecda3f3275",
-    "question": "What is the main topic of this document?"
+    "doc_id": "<doc_id>",
+    "question": "What is the main conclusion?",
+    "top_k": 5
   }'
 ```
 
-**Response:**
+Response (shape):
 ```json
 {
-  "answer": "According to chunk 3, the document discusses the background and political career of Barack Obama, including his 2008 presidential election victory...",
+  "answer": "...",
+  "grounded": true,
+  "question": "What is the main conclusion?",
+  "doc_id": "...",
   "sources": [
     {
-      "text": "Il obtient 52,9 % des voix et 365 grands électeurs à l'élection présidentielle de 2008...",
-      "chunk_index": 5,
-      "similarity": 0.5947,
-      "rerank_score": 8.4231,
-      "source": "test-rag-api.pdf"
-    },
-    {
-      "text": "Il étudie ensuite pendant trois ans à la faculté de droit de Harvard...",
-      "chunk_index": 70,
-      "similarity": 0.5909,
-      "rerank_score": 6.1823,
-      "source": "test-rag-api.pdf"
+      "text": "...chunk text...",
+      "chunk_index": 12,
+      "page_number": 3,
+      "similarity": 0.71,
+      "rerank_score": 8.42,
+      "source": "document.pdf"
     }
-  ],
-  "doc_id": "ff865a92-06e2-4933-be87-b7ecda3f3275"
+  ]
 }
 ```
 
----
+### Other endpoints
 
-### `GET /health` — Health Check
+- `GET /api/v1/documents` �?" list indexed documents
+- `DELETE /api/v1/documents/{doc_id}` �?" delete an indexed document
+- `GET /debug/{doc_id}` �?" inspect stored chunks (dev helper)
 
-```bash
-curl http://localhost:8000/health
-# {"status": "ok"}
+## Configuration
+
+Environment variables (see `.env.example`):
+
+```env
+OLLAMA_HOST=http://localhost:11434
+CHAT_MODEL=tinyllama
+EMBED_MODEL=nomic-embed-text
+RERANKER_MODEL=cross-encoder/ms-marco-MiniLM-L-6-v2
+CHROMA_PATH=./chroma_db
 ```
 
----
+## Project structure
 
-## Project Structure
-
-```
-rag-api/
-├── app/
-│   ├── routers/
-│   │   ├── upload.py        # PDF ingestion endpoint
-│   │   └── ask.py           # Q&A endpoint with reranking
-│   ├── services/
-│   │   ├── pdf.py           # text extraction from PDF
-│   │   ├── chunker.py       # recursive character splitting
-│   │   ├── embedder.py      # nomic-embed-text via Ollama
-│   │   ├── retriever.py     # ChromaDB cosine search
-│   │   └── reranker.py      # cross-encoder reranking
-│   ├── main.py              # FastAPI app + router registration
-│   └── models.py            # Pydantic request/response models
-├── Dockerfile               # CPU-optimized, model baked in
-├── docker-compose.yml       # app + volume mounts
-├── .dockerignore
-└── requirements.txt
+```text
+app/
+  main.py                 # FastAPI app + static UI mount
+  models.py               # Pydantic request/response schemas
+  routers/
+    upload.py             # upload/list/delete documents
+    ask.py                # grounded Q&A endpoint
+  services/
+    pdf.py                # PDF text extraction (page-aware)
+    chunker.py            # recursive chunking with page metadata
+    embedder.py           # Ollama embeddings
+    retriever.py          # ChromaDB storage + vector retrieval
+    reranker.py           # cross-encoder reranking
+  static/
+    index.html            # minimal web UI
+Dockerfile
+docker-compose.yml
+requirements.txt
 ```
 
----
+## Design decisions (and what I learned)
 
-## What I Learned Building This
+- **Page-aware chunking**: page markers are preserved during extraction so answers can point to pages, not just chunks.
+- **Cosine distance**: Chroma is configured with `hnsw:space: cosine` because embedding similarity is directional.
+- **Retrieve more, rerank less**: vector search fetches candidates; a cross-encoder reranks them for actual question-chunk relevance before prompting the LLM.
+- **Grounding over guessing**: the prompt explicitly forbids outside knowledge and returns a `grounded` flag so clients can detect "not found".
+- **Local-first**: no external API keys required; good for private documents and learning the mechanics.
 
-- **Chunking quality beats embedding model choice.** I spent time comparing chunk strategies — the recursive splitter outperformed fixed-size significantly on retrieval precision.
-- **ChromaDB's default distance metric is L2, not cosine.** This caused hours of debugging — retrieval scores were in the hundreds instead of 0-1. Explicitly setting `hnsw:space: cosine` fixed it.
-- **Reranking changes the order, not just the score.** Chunks with lower vector similarity often rank higher after reranking — because semantic similarity and actual relevance are different things.
-- **Docker + local LLMs is a powerful combo.** The whole system runs offline with one command. No API keys, no billing, no rate limits.
+## Learn RAG by reading this code
 
----
+If you want to understand RAG, follow the request path in this order:
 
-## What's Next
+1. `app/routers/upload.py` — entry point: receives a PDF and orchestrates indexing.
+2. `app/services/pdf.py` — extraction: turns PDF pages into text (and shows why scanned PDFs are hard).
+3. `app/services/chunker.py` — chunking: splits text into retrievable units while keeping page metadata.
+4. `app/services/embedder.py` — embeddings: converts text/chunks into vectors.
+5. `app/services/retriever.py` — vector store: stores vectors in Chroma and retrieves the nearest chunks by cosine similarity.
+6. `app/services/reranker.py` — second-stage ranking: re-scores candidates using the question + chunk together.
+7. `app/routers/ask.py` — generation: builds a grounded prompt, calls the LLM, returns answer + sources.
 
-- [ ] Hybrid retrieval (dense + BM25) for better keyword matching
-- [ ] RAGAS evaluation pipeline
-- [ ] Multi-document support (query across multiple PDFs)
-- [ ] PostgreSQL metadata store (replace in-memory doc tracking)
+Key RAG concepts to notice:
+- **Indexing vs querying** are different pipelines.
+- **Chunking quality** controls what can be retrieved.
+- **Similarity is not the same as relevance** (why reranking helps).
+- **Grounding/citations** are what make RAG safer and more useful than plain chat.
+
+## Limitations (honest)
+
+- **Scanned PDFs / images**: no OCR yet (text-based PDFs work best).
+- **Model quality depends on your local LLM**: `tinyllama` is fast/small but not the smartest; use a stronger model for better answers.
+- **No auth / multi-user isolation**: intended as a local/dev project.
+- **No evaluation harness yet**: next step is adding RAGAS-style evaluation.
+
+## Roadmap
+
+- [ ] OCR fallback for scanned PDFs
+- [ ] Hybrid retrieval (BM25 + vectors)
 - [ ] Streaming responses
+- [ ] RAG evaluation (faithfulness / relevance)
+- [ ] Multi-document chat / collections
+- [ ] Auth + deployment profile
 
----
+## Safety note
 
-<div align="center">
-
-*Built from scratch during Year 1 CS Engineering at ENICarthage 🌸*
-
-[![LinkedIn](https://img.shields.io/badge/LinkedIn-Nour_Faker-818cf8?style=for-the-badge&logo=linkedin&logoColor=white)](https://www.linkedin.com/in/nour-faker-82b691386/)
-[![GitHub](https://img.shields.io/badge/GitHub-Nour--Faker-f9a8d4?style=for-the-badge&logo=github&logoColor=white)](https://github.com/Nour-Faker)
-
-<img src="https://capsule-render.vercel.app/api?type=waving&color=0:38bdf8,50:818cf8,100:c084fc&height=100&section=footer"/>
-
-</div>
+Do not commit `.env` files or API keys. This repo includes `.env.example`; keep real secrets local.
