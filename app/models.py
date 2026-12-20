@@ -16,6 +16,11 @@ class AskRequest(BaseModel):
         description="How to answer: 'clear' (default), 'simple' (plain language), or 'detailed'.",
         pattern="^(clear|simple|detailed)$",
     )
+    retrieval_mode: str = Field(
+        "hybrid",
+        description="Retrieval strategy: 'hybrid' (BM25 + vector, default) or 'vector' (semantic only).",
+        pattern="^(hybrid|vector)$",
+    )
 
 
 class SourceChunk(BaseModel):
@@ -24,6 +29,7 @@ class SourceChunk(BaseModel):
     page_number: Optional[int] = None
     similarity: Optional[float] = None
     rerank_score: Optional[float] = None
+    hybrid_score: Optional[float] = None
     source: Optional[str] = None
 
 
@@ -36,6 +42,7 @@ class AskResponse(BaseModel):
         ...,
         description="False when the answer could not be supported by the retrieved document context.",
     )
+    retrieval_mode: str = "hybrid"
 
 
 class UploadResponse(BaseModel):

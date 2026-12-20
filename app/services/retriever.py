@@ -1,4 +1,5 @@
-﻿import os
+﻿import math
+import os
 import sqlite3
 from datetime import datetime, timezone
 from typing import Dict, List
@@ -73,12 +74,42 @@ def store_chunks(doc_id: str, chunks: List[Dict], source_filename: str = "") -> 
     return len(chunks)
 
 
+def _get_all_chunks_for_doc(collection) -> List[Dict]:
+    """Load all chunks for BM25 keyword scoring."""
+    count = collection.count()
+    if count == 0:
+        return []
+    data = collection.get(include=["documents", "metadatas"])
+    docs = data.get("documents") or []
+    metas = data.get("metadatas") or []
+    out: List[Dict] = []
+    for text, meta in zip(docs, metas):
+        out.append({"text": text or "", "metadata": meta or {}})
+    return out
+
+
+def _minmax_norm(values: List[float]) -> List[float]:
+    if not values:
+        return []
+    lo, hi = min(values), max(values)
+    if hi - lo < 1e-9:
+        return [1.0 for _ in values]
+    return [(v - lo) / (hi - lo) for v in values]
+
+
 def retrieve_chunks(
     doc_id: str,
     question: str,
     top_k: int = 10,
     score_threshold: float = 0.2,
+    mode: str = "hybrid",
 ) -> List[Dict]:
+    """Retrieve relevant chunks.
+
+    mode:
+      - "vector": Chroma vector similarity only
+      - "hybrid": vector candidates + BM25 keyword scoring fused together
+    """
     try:
         collection = get_collection(doc_id)
     except Exception:
@@ -89,11 +120,12 @@ def retrieve_chunks(
     count = collection.count()
     if count == 0:
         return []
-    n_results = min(max(top_k, 1), count)
+    # In hybrid mode, fetch more vector candidates then fuse with BM25.
+    vector_k = min(max(top_k * (3 if mode == "hybrid" else 1), 1), count)
 
     results = collection.query(
         query_embeddings=[query_embedding],
-        n_results=n_results,
+        n_results=vector_k,
         include=["documents", "metadatas", "distances"],
     )
 
@@ -101,21 +133,80 @@ def retrieve_chunks(
     metas = (results.get("metadatas") or [[]])[0]
     dists = (results.get("distances") or [[]])[0]
 
-    out: List[Dict] = []
+    candidates: Dict[tuple, Dict] = {}
     for text, meta, distance in zip(docs, metas, dists):
+        meta = meta or {}
         # For cosine distance, similarity = 1 - distance (clamped for safety).
         similarity = max(0.0, min(1.0, 1.0 - float(distance)))
-        if similarity >= score_threshold:
-            out.append(
-                {
-                    "text": text,
-                    "metadata": meta or {},
-                    "similarity": round(similarity, 4),
-                }
-            )
+        key = (meta.get("doc_id", doc_id), meta.get("chunk_index"))
+        candidates[key] = {
+            "text": text,
+            "metadata": meta,
+            "similarity": round(similarity, 4),
+            "vector_score": similarity,
+            "bm25_score": 0.0,
+        }
 
-    out.sort(key=lambda x: x["similarity"], reverse=True)
-    print(f"[retrieve] doc_id={doc_id} returned={len(out)}/{n_results} threshold={score_threshold}")
+    # BM25 keyword scoring (hybrid) over all chunks in the document.
+    if mode == "hybrid":
+        try:
+            from app.services.bm25 import BM25Index
+
+            all_chunks = _get_all_chunks_for_doc(collection)
+            if all_chunks:
+                bm25 = BM25Index(all_chunks)
+                bm25_ranked = bm25.top_k(question, top_k=max(top_k * 4, 20))
+                # Add BM25-only hits not in vector candidates.
+                for idx, bscore in bm25_ranked:
+                    item = all_chunks[idx]
+                    meta = item.get("metadata") or {}
+                    key = (meta.get("doc_id", doc_id), meta.get("chunk_index"))
+                    if key in candidates:
+                        candidates[key]["bm25_score"] = float(bscore)
+                    else:
+                        candidates[key] = {
+                            "text": item.get("text", ""),
+                            "metadata": meta,
+                            "similarity": 0.0,
+                            "vector_score": 0.0,
+                            "bm25_score": float(bscore),
+                        }
+        except Exception as e:
+            print(f"[retrieve] BM25 failed, falling back to vector-only: {e}")
+            mode = "vector"
+
+    items = list(candidates.values())
+    if not items:
+        return []
+
+    if mode == "hybrid":
+        v_norm = _minmax_norm([it["vector_score"] for it in items])
+        b_norm = _minmax_norm([it["bm25_score"] for it in items])
+        # Weighted fusion: favor semantic similarity, but reward keyword matches.
+        for it, vn, bn in zip(items, v_norm, b_norm):
+            it["hybrid_score"] = round((0.7 * vn) + (0.3 * bn), 4)
+            # Keep "similarity" as vector similarity for UI; expose hybrid score too.
+            it["similarity"] = round(it["vector_score"], 4)
+        # Filter by either a decent vector similarity OR a strong keyword match.
+        filtered = [
+            it for it in items
+            if it["vector_score"] >= score_threshold or it["bm25_score"] > 0
+        ]
+        filtered.sort(key=lambda x: (x.get("hybrid_score", 0.0), x.get("vector_score", 0.0)), reverse=True)
+    else:
+        for it in items:
+            it["hybrid_score"] = round(it["vector_score"], 4)
+            it["similarity"] = round(it["vector_score"], 4)
+        filtered = [it for it in items if it["vector_score"] >= score_threshold]
+        filtered.sort(key=lambda x: x["vector_score"], reverse=True)
+
+    out = filtered[: max(top_k, 1)]
+    # Trim internal-only fields but keep useful debug scores.
+    for it in out:
+        it.pop("vector_score", None)
+        it.pop("bm25_score", None)
+
+    print(f"[retrieve] doc_id={doc_id} mode={mode} returned={len(out)} candidates={len(items)} threshold={score_threshold}")
     return out
 
 

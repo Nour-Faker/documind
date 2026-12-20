@@ -9,7 +9,8 @@ Built to understand the RAG pipeline end-to-end (not as a LangChain black box) a
 ## What makes this useful
 
 - **Grounded answers**: the LLM is instructed to answer only from retrieved context and to say when the answer is not in the document.
-- **Source citations**: every answer returns the exact chunks used (page number, chunk index, similarity score, reranker score).
+- **Source citations**: every answer returns the exact chunks used (page number, chunk index, similarity/rerank/hybrid scores).
+- **Hybrid retrieval**: combines BM25 keyword search + vector semantic search, then reranks results for better recall.
 - **Local & private**: runs with Ollama + ChromaDB; your documents don't leave your machine.
 - **Simple API + small web UI**: upload and ask from `/` or integrate via `/docs`.
 
@@ -216,6 +217,24 @@ Key RAG concepts to notice:
 - **No auth / multi-user isolation**: intended as a local/dev project.
 - **No evaluation harness yet**: next step is adding RAGAS-style evaluation.
 
+## Hybrid retrieval (why)
+
+- **Vector search** is good at meaning/paraphrases.
+- **BM25 keyword search** is good at exact terms (names, numbers, IDs, rare words).
+- This project fuses both (hybrid) then uses a cross-encoder reranker to pick the best chunks for the LLM.
+
+You can choose mode per request:
+
+`json
+{
+  "doc_id": "...",
+  "question": "...",
+  "retrieval_mode": "hybrid"
+}
+`
+
+Use "vector" to compare behavior.
+
 ## Project traceability (step-by-step)
 
 This repo is documented as milestones so the evolution is clear:
@@ -231,7 +250,7 @@ See `docs/TRACEABILITY.md` for the full step log.
 ## Roadmap
 
 - [x] OCR fallback for scanned PDFs
-- [ ] Hybrid retrieval (BM25 + vectors)
+- [x] Hybrid retrieval (BM25 + vectors)
 - [ ] Streaming responses
 - [ ] RAG evaluation (faithfulness / relevance)
 - [ ] Multi-document chat / collections
@@ -240,6 +259,9 @@ See `docs/TRACEABILITY.md` for the full step log.
 ## Safety note
 
 Do not commit `.env` files or API keys. This repo includes `.env.example`; keep real secrets local.
+
+
+
 
 
 
