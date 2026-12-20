@@ -5,7 +5,7 @@ This repo is intentionally built step by step so you can follow how a simple RAG
 ## How to read this
 
 - Each **step** has a goal, what changed, and the matching Git commit/branch.
-- Use `git log --oneline --decorate` to see the full history.
+- Use `git log --oneline --decorate --graph --all` to see the full history.
 - Branches named `step/*` mark milestones (so you can checkout a specific stage).
 
 ## Step log
@@ -16,7 +16,7 @@ This repo is intentionally built step by step so you can follow how a simple RAG
 | 2. README / project explanation | Explain the pipeline and architecture | `step/02-docs-readme` | `daa6f7b` | Done |
 | 3. Grounded RAG app + UI | Fix core bugs, add citations/grounded flag, document list/delete, small web UI, learning docs | `step/03-grounded-rag-ui` | `9d3dfc3` | Done |
 | 4. OCR fallback | Index scanned/image-only PDFs via local OCR | `step/04-ocr-fallback` | `34e5102` | Done |
-| 5. Hybrid retrieval | Combine BM25 (keyword) + vector search for better retrieval | `step/05-hybrid-retrieval` | _in progress_ | In progress |
+| 5. Hybrid retrieval | Combine BM25 (keyword) + vector search for better retrieval | `step/05-hybrid-retrieval` | `pending` | Done (on step branch) |
 
 ## What each step means (learning)
 
@@ -39,19 +39,26 @@ This repo is intentionally built step by step so you can follow how a simple RAG
 **RAG concepts:** ingestion robustness; OCR quality affects downstream chunking/retrieval.
 **Key additions:** `pypdfium2` rendering + `rapidocr-onnxruntime` OCR fallback in `app/services/pdf.py`.
 
-### Step 5 — Hybrid retrieval (next)
+### Step 5 — Hybrid retrieval
 **Human problem:** semantic search misses exact keywords/names/numbers; keyword search misses paraphrases.
 **RAG concepts:** BM25 keyword retrieval + vector semantic retrieval, score fusion, better recall.
-**Planned changes:** add BM25 index, fuse BM25+vector results, expose retrieval mode/debug info.
+**Key additions:** `app/services/bm25.py`, hybrid mode in `app/services/retriever.py`, `retrieval_mode` in API/UI.
 
-## Branch / tag convention
+## Branch / milestone convention
 
 - `main` = latest working state.
-- `step/0X-*` = milestone branch for a step.
+- `step/0X-*` = milestone branch for a step (remarkable checkpoints).
 - Commits use conventional messages (`feat:`, `docs:`, `fix:`) so history is readable.
 
-## Current next actions
+## Useful commands
 
-1. Finish traceability/docs structure (this step).
-2. Implement hybrid retrieval on `step/05-hybrid-retrieval`.
-3. Add evaluation/tests and CI.
+```bash
+# see all milestones
+git branch --list "step/*"
+
+# see history as a graph
+git log --oneline --decorate --graph --all
+
+# jump to a milestone
+git checkout step/03-grounded-rag-ui
+```

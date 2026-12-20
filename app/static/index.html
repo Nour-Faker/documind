@@ -98,8 +98,19 @@
           </div>
         </div>
         <div style="height:10px"></div>
-        <label for="lang">Answer language (optional)</label>
-        <input id="lang" type="text" placeholder="e.g. en, fr, ar" />
+        <div class="row">
+          <div>
+            <label for="mode">Retrieval mode</label>
+            <select id="mode">
+              <option value="hybrid" selected>Hybrid (BM25 + vector)</option>
+              <option value="vector">Vector only</option>
+            </select>
+          </div>
+          <div>
+            <label for="lang">Answer language (optional)</label>
+            <input id="lang" type="text" placeholder="e.g. en, fr, ar" />
+          </div>
+        </div>
         <div style="height:10px"></div>
         <button id="askBtn">Ask</button>
         <div id="askStatus" class="status"></div>
@@ -232,6 +243,7 @@ $('askBtn').onclick = async () => {
           <span>chunk ${s.chunk_index}</span>
           <span class="score">similarity ${Number(s.similarity).toFixed(3)}</span>
           <span class="score">rerank ${Number(s.rerank_score).toFixed(3)}</span>
+          ${s.hybrid_score !== undefined && s.hybrid_score !== null ? `<span class="score">hybrid ${Number(s.hybrid_score).toFixed(3)}</span>` : ""}
         </div>
         <div class="text">${escapeHtml(s.text)}</div>
       </div>`).join('');
@@ -248,6 +260,10 @@ loadDocs();
 </script>
 </body>
 </html>
+
+
+
+
 
 
 

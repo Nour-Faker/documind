@@ -69,6 +69,7 @@ def ask_question(request: AskRequest):
         question=request.question,
         top_k=max(request.top_k * 3, 10),
         score_threshold=0.15,
+        mode=request.retrieval_mode,
     )
 
     if not candidates:
@@ -81,6 +82,7 @@ def ask_question(request: AskRequest):
             doc_id=request.doc_id,
             question=request.question,
             grounded=False,
+            retrieval_mode=request.retrieval_mode,
         )
 
     top_results = rerank(query=request.question, chunks=candidates, top_n=request.top_k)
@@ -137,6 +139,7 @@ Answer:"""
                 page_number=r.get("metadata", {}).get("page_number"),
                 similarity=r.get("similarity"),
                 rerank_score=r.get("rerank_score"),
+                hybrid_score=r.get("hybrid_score"),
                 source=r.get("metadata", {}).get("source", "unknown"),
             )
             for i, r in enumerate(top_results)
@@ -144,4 +147,5 @@ Answer:"""
         doc_id=request.doc_id,
         question=request.question,
         grounded=grounded,
+        retrieval_mode=request.retrieval_mode,
     )

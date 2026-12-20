@@ -104,7 +104,9 @@ A plain LLM may guess or hallucinate. RAG gives the LLM **your document’s actu
   - We configure collections with `hnsw:space: cosine` so similarity is cosine-based.
   - Metadata stored per chunk: `doc_id`, `source`, `chunk_index`, `page_number`, `created_at`.
 
-## Reranking
+## Retrieval & reranking
+- **BM25 (in-project implementation, pp/services/bm25.py)**: keyword-based retrieval. Good for exact words, names, numbers.
+- **Hybrid retrieval** (pp/services/retriever.py): combines vector similarity (semantic) + BM25 (keyword), then returns top candidates.
 - **sentence-transformers** (`sentence-transformers`): loads the cross-encoder reranker model.
 - **Cross-encoder model** (`cross-encoder/ms-marco-MiniLM-L-6-v2`): scores *(question, chunk)* pairs together. This is usually more accurate for relevance than vector similarity alone.
 - **PyTorch** (`torch`): backend required by sentence-transformers. Docker installs CPU-only torch to keep image lighter.
@@ -245,5 +247,6 @@ Note: this smoke check does not call Ollama generation; asking a question requir
 ## 11) One-sentence mental model
 
 > RAG = *search the right document chunks first, then ask the LLM to explain only what those chunks support.*
+
 
 
