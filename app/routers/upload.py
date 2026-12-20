@@ -1,5 +1,4 @@
 ﻿import uuid
-from typing import Dict, List, Optional
 
 from fastapi import APIRouter, File, HTTPException, UploadFile
 
@@ -17,7 +16,7 @@ async def upload_pdf(file: UploadFile = File(...)):
         raise HTTPException(status_code=400, detail="Only PDF files are supported.")
 
     try:
-        text, page_count = await extract_text(file)
+        text, page_count, ocr_used = await extract_text(file)
     except ValueError as e:
         raise HTTPException(status_code=422, detail=str(e))
 
@@ -28,13 +27,14 @@ async def upload_pdf(file: UploadFile = File(...)):
     doc_id = str(uuid.uuid4())
     stored = store_chunks(doc_id, chunks, source_filename=file.filename)
 
-    print(f"[upload] {file.filename}: pages={page_count} chars={len(text)} chunks={stored} doc_id={doc_id}")
+    print(f"[upload] {file.filename}: pages={page_count} chars={len(text)} chunks={stored} ocr={ocr_used} doc_id={doc_id}")
 
+    ocr_note = " OCR was used for scanned pages." if ocr_used else ""
     return UploadResponse(
         doc_id=doc_id,
         chunks_stored=stored,
         filename=file.filename,
-        message=f"Indexed {file.filename} ({page_count} pages, {stored} chunks).",
+        message=f"Indexed {file.filename} ({page_count} pages, {stored} chunks).{ocr_note}",
     )
 
 

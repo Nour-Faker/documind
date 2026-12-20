@@ -185,6 +185,7 @@ requirements.txt
 ## Design decisions (and what I learned)
 
 - **Page-aware chunking**: page markers are preserved during extraction so answers can point to pages, not just chunks.
+- **OCR fallback**: when a PDF page has little/no extractable text, the app renders the page and runs OCR so scanned documents can still be indexed.
 - **Cosine distance**: Chroma is configured with `hnsw:space: cosine` because embedding similarity is directional.
 - **Retrieve more, rerank less**: vector search fetches candidates; a cross-encoder reranks them for actual question-chunk relevance before prompting the LLM.
 - **Grounding over guessing**: the prompt explicitly forbids outside knowledge and returns a `grounded` flag so clients can detect "not found".
@@ -210,14 +211,14 @@ Key RAG concepts to notice:
 
 ## Limitations (honest)
 
-- **Scanned PDFs / images**: no OCR yet (text-based PDFs work best).
+- **Scanned PDFs / images**: OCR fallback is included (`rapidocr-onnxruntime` + `pypdfium2`), but OCR quality depends on scan quality.
 - **Model quality depends on your local LLM**: `tinyllama` is fast/small but not the smartest; use a stronger model for better answers.
 - **No auth / multi-user isolation**: intended as a local/dev project.
 - **No evaluation harness yet**: next step is adding RAGAS-style evaluation.
 
 ## Roadmap
 
-- [ ] OCR fallback for scanned PDFs
+- [x] OCR fallback for scanned PDFs
 - [ ] Hybrid retrieval (BM25 + vectors)
 - [ ] Streaming responses
 - [ ] RAG evaluation (faithfulness / relevance)
@@ -227,3 +228,6 @@ Key RAG concepts to notice:
 ## Safety note
 
 Do not commit `.env` files or API keys. This repo includes `.env.example`; keep real secrets local.
+
+
+

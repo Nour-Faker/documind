@@ -82,7 +82,10 @@ A plain LLM may guess or hallucinate. RAG gives the LLM **your document’s actu
 - **Pydantic** (`pydantic`): validates request/response data models (e.g., `AskRequest`, `AskResponse`). If a request is malformed, FastAPI returns a clear error.
 
 ## PDF + chunking
-- **pypdf** (`pypdf`): reads PDF files and extracts text from pages. Works well for text-based PDFs; scanned/image PDFs need OCR (not implemented yet).
+- **pypdf** (`pypdf`): reads PDF files and extracts text from pages. Works well for text-based PDFs.
+- **pypdfium2** (`pypdfium2`): renders PDF pages to images when OCR fallback is needed (for scanned/image-only PDFs).
+- **rapidocr-onnxruntime** (`rapidocr-onnxruntime`): runs OCR on rendered page images locally (ONNX Runtime). This lets scanned PDFs be indexed.
+- **Pillow** (`Pillow`): image handling support used in the rendering/OCR path.
 - **langchain-text-splitters**: used only for `RecursiveCharacterTextSplitter`. It splits long text into chunks while trying to respect natural boundaries (paragraphs/newlines/sentences/spaces).
   - Why not “the whole LangChain framework”? This project keeps the RAG logic explicit so you can learn each step.
 
@@ -120,11 +123,11 @@ A plain LLM may guess or hallucinate. RAG gives the LLM **your document’s actu
 
 ## `POST /api/v1/upload`
 1. Validate file is a PDF.
-2. `pdf.extract_text()` reads pages and returns page-marked text.
+2. `pdf.extract_text()` reads pages and returns page-marked text. If a page has little/no extractable text, it renders the page and uses OCR (when `OCR_ENABLED=true`).
 3. `chunker.chunk_text()` splits into chunks with `page_number` and `chunk_index`.
 4. `embedder.embed_texts()` embeds every chunk via Ollama.
 5. `retriever.store_chunks()` stores documents + embeddings + metadata in Chroma.
-6. Returns `doc_id` (you need this to ask questions).
+6. Returns `doc_id` (you need this to ask questions) and notes when OCR was used.
 
 ## `POST /api/v1/ask`
 1. Validate request (`doc_id`, `question`, `top_k`, optional `language`/`answer_style`).
@@ -242,3 +245,5 @@ Note: this smoke check does not call Ollama generation; asking a question requir
 ## 11) One-sentence mental model
 
 > RAG = *search the right document chunks first, then ask the LLM to explain only what those chunks support.*
+
+
