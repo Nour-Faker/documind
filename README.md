@@ -235,6 +235,14 @@ You can choose mode per request:
 
 Use "vector" to compare behavior.
 
+## Tests
+
+Run local tests (no Ollama/model download required for these unit tests):
+
+`ash
+.\venv\Scripts\python.exe -m pytest -q
+`
+
 ## Project traceability (step-by-step)
 
 This repo is documented as milestones so the evolution is clear:
@@ -259,6 +267,7 @@ See `docs/TRACEABILITY.md` for the full step log.
 ## Safety note
 
 Do not commit `.env` files or API keys. This repo includes `.env.example`; keep real secrets local.
+
 
 
 
