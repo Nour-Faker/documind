@@ -1,0 +1,221 @@
+﻿# Architecture
+
+This document explains how DocuMind is structured, how data flows through it, and the main design decisions.
+
+## 1. System goal
+
+DocuMind solves a practical "document overload" problem: a person has long documents (PDF/TXT/MD) and needs a trustworthy answer quickly.
+
+The system is designed around **grounded RAG**:
+- retrieve relevant document chunks first,
+- generate an answer only from those chunks,
+- return citations so a human can verify.
+
+It is intentionally local-first and explicit (no black-box RAG framework orchestrating everything).
+
+## 2. High-level architecture
+
+```text
+                    +-----------------------------+
+                    |        User interfaces      |
+                    |  - Web UI (/)               |
+                    |  - Swagger (/docs)          |
+                    |  - HTTP clients / scripts   |
+                    +-------------+---------------+
+                                  |
+                                  v
+                    +-----------------------------+
+                    |        FastAPI app         |
+                    | app/main.py                 |
+                    | - mounts routers            |
+                    | - serves static UI          |
+                    | - health/debug endpoints    |
+                    +-------------+---------------+
+                                  |
+                +-----------------+------------------+
+                |                                    |
+                v                                    v
+   +-------------------------+          +---------------------------+
+   | Upload/index pipeline   |          | Ask/query pipeline        |
+   | app/routers/upload.py   |          | app/routers/ask.py        |
+   +-----------+-------------+          +-------------+-------------+
+               |                                      |
+               v                                      v
+   +-------------------------+          +---------------------------+
+   | Text extraction         |          | Retriever                 |
+   | services/pdf.py         |          | services/retriever.py     |
+   | - PDF text (pypdf)      |          | - embed question          |
+   | - OCR fallback          |          | - vector search (Chroma)  |
+   |   (pypdfium2+RapidOCR)  |          | - BM25 keyword search     |
+   +-----------+-------------+          | - hybrid fusion           |
+               |                        +-------------+-------------+
+               v                                      |
+   +-------------------------+                        v
+   | Chunking                |          +---------------------------+
+   | services/chunker.py     |          | Reranker                  |
+   | - recursive split       |          | services/reranker.py      |
+   | - overlap               |          | - cross-encoder scoring   |
+   | - page/chunk metadata   |          +-------------+-------------+
+   +-----------+-------------+                        |
+               |                                      v
+               v                        +---------------------------+
+   +-------------------------+          | LLM answer generation     |
+   | Embeddings              |          | app/routers/ask.py        |
+   | services/embedder.py    |          | - grounded prompt         |
+   | - Ollama or HuggingFace |          | - Ollama or HuggingFace   |
+   +-----------+-------------+          | - returns answer+sources  |
+               |                        +---------------------------+
+               v
+   +-------------------------+
+   | Vector store            |
+   | ChromaDB (local)        |
+   | services/retriever.py   |
+   | - persistent collection  |
+   | - per-doc namespace     |
+   +-------------------------+
+```
+
+## 3. Components and responsibilities
+
+| Component | File(s) | Responsibility |
+|---|---|---|
+| API entrypoint | `app/main.py` | Creates FastAPI app, mounts routers under `/api/v1`, serves UI at `/`, exposes `/health` and `/debug/{doc_id}`. |
+| Upload router | `app/routers/upload.py` | Accepts PDF/TXT/MD uploads, orchestrates indexing, lists/deletes indexed documents. |
+| Ask router | `app/routers/ask.py` | Validates question request, retrieves+ranks context, builds grounded prompt, calls LLM, returns answer/citations. |
+| PDF/text extraction | `app/services/pdf.py` | Extracts PDF text page-by-page; detects scanned/empty pages and falls back to OCR. |
+| Chunking | `app/services/chunker.py` | Splits text into overlapping chunks; preserves page provenance (`[[PAGE N]]` markers). |
+| Embeddings | `app/services/embedder.py` | Converts text to vectors. Provider-swappable (`ollama` or `huggingface`), lazy imports. |
+| Retrieval/storage | `app/services/retriever.py` | Stores chunks+embeddings in Chroma; performs vector, BM25, or hybrid retrieval; lists/deletes docs. |
+| BM25 | `app/services/bm25.py` | Small in-project BM25 keyword scorer (no external search engine). |
+| Reranker | `app/services/reranker.py` | Cross-encoder reranks candidate chunks by (question, chunk) relevance. |
+| Schemas | `app/models.py` | Pydantic request/response contracts and API validation. |
+| Web UI | `app/static/index.html` | Minimal static UI for upload/list/ask/delete. |
+| Evaluation | `eval/run_eval.py`, `eval/gold_clinic.json`, `eval/make_dashboard.py` | Runs API-level eval cases, saves reports/history, generates markdown dashboard. |
+| Tests/CI | `tests/*`, `.github/workflows/ci.yml` | Unit tests for core retrieval/chunking logic; CI runs pytest on push/PR. |
+
+## 4. Indexing flow (upload)
+
+Endpoint: `POST /api/v1/upload`
+
+1. **Validate input** (`upload.py`)
+   - Accepts `.pdf`, `.txt`, `.md` / `.markdown`.
+   - Rejects unsupported extensions.
+2. **Read/decode text**
+   - PDF: `extract_text()` in `services/pdf.py` (page-aware).
+   - TXT/MD: UTF-8 decode (with latin-1 fallback).
+3. **PDF extraction details** (`services/pdf.py`)
+   - Native extraction first using `pypdf`.
+   - If extracted text is too small / pages look empty, and `OCR_ENABLED=true`, render pages with `pypdfium2` and OCR with `RapidOCR` (`rapidocr-onnxruntime`).
+   - Per page: keep native text when good; use OCR when native text is weak.
+   - Emits page markers: `[[PAGE N]] ...`.
+4. **Chunking** (`services/chunker.py`)
+   - `RecursiveCharacterTextSplitter` splits on paragraph/line/sentence/word boundaries.
+   - Default: `chunk_size=500`, `chunk_overlap=80` (configurable in code).
+   - Each chunk carries metadata: `chunk_index`, `page_number`, `text`.
+5. **Embedding** (`services/embedder.py`)
+   - Embeds every chunk.
+   - Default provider: Ollama `nomic-embed-text`.
+   - Optional provider: Hugging Face sentence-transformers model.
+6. **Store in Chroma** (`services/retriever.py`)
+   - One collection per document (`doc_<doc_id>`; legacy names also supported).
+   - Stores: document text, embedding vector, metadata (`doc_id`, `source`, `chunk_index`, `page_number`, `created_at`).
+   - Collection configured with cosine space (`hnsw:space: cosine`).
+7. **Response**
+   - Returns `doc_id`, `chunks_stored`, filename, and a human message (includes OCR note when used).
+
+## 5. Query flow (ask)
+
+Endpoint: `POST /api/v1/ask`
+
+1. **Validate request** (`models.py` / FastAPI)
+   - `doc_id`, `question`, `top_k`, `answer_style`, `retrieval_mode`, optional `language`.
+2. **Confirm document exists** (`retriever.get_collection`).
+3. **Retrieve candidates** (`retriever.retrieve_chunks`)
+   - Embed question.
+   - Vector search in Chroma (`n_results` larger when hybrid).
+   - Compute vector similarity as `1 - cosine_distance` (clamped to [0,1]).
+   - If `retrieval_mode=hybrid`:
+     - load all chunks for the doc,
+     - score them with BM25 (`services/bm25.py`),
+     - min-max normalize vector and BM25 scores,
+     - fuse: `hybrid_score = 0.7 * vector + 0.3 * bm25`.
+   - If BM25 fails, fall back to vector-only.
+4. **Rerank** (`services/reranker.py`)
+   - Cross-encoder (`cross-encoder/ms-marco-MiniLM-L-6-v2` by default) scores `(question, chunk)` pairs.
+   - Returns top `top_k`.
+5. **Build grounded prompt** (`ask.py`)
+   - Context includes source/page/chunk/similarity labels.
+   - Rules: use only context; if missing answer say exactly "I cannot find this information in the document."; cite sources.
+6. **Generate answer**
+   - Ollama chat (`CHAT_MODEL`) or Hugging Face text-generation (`HF_CHAT_MODEL`).
+7. **Return response**
+   - `answer`, `grounded` (heuristic refusal-marker check), `sources` (text/page/chunk/similarity/rerank/hybrid), `retrieval_mode`.
+
+## 6. Data model
+
+### Stored per chunk (Chroma metadata)
+- `doc_id` (string)
+- `source` (original filename)
+- `chunk_index` (int)
+- `page_number` (int, optional; mainly for PDFs)
+- `created_at` (UTC ISO timestamp)
+
+### API schemas (Pydantic)
+- `AskRequest`: question + retrieval/generation options.
+- `SourceChunk`: evidence returned to the user.
+- `AskResponse`: answer + `grounded` + sources.
+- `UploadResponse`, `DocumentInfo`, `DocumentListResponse`.
+
+## 7. Key design decisions
+
+- **Grounding over fluency**: prompt forbids outside knowledge and returns `grounded=false` when context is insufficient.
+- **Citations are first-class**: page/chunk/scores are returned so answers can be audited.
+- **Hybrid retrieval**: vectors handle paraphrases; BM25 handles exact terms/numbers/names.
+- **Two-stage ranking**: cheap vector/BM25 candidate retrieval + more accurate cross-encoder reranking.
+- **Local-first**: Ollama + local Chroma keep data on-machine by default.
+- **Provider abstraction by env vars**: swap Ollama/Hugging Face without changing API shape.
+- **Lazy imports for heavy deps**: avoids import-time failures and keeps lightweight unit tests/CI possible.
+- **Resilient document listing**: skips broken legacy Chroma collections (`_type`/metadata issues) instead of failing the whole endpoint.
+
+## 8. Configuration (env vars)
+
+See `.env.example`.
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `OLLAMA_HOST` | `http://localhost:11434` | Ollama server URL |
+| `CHAT_MODEL` | `tinyllama` | Ollama chat model |
+| `EMBED_MODEL` | `nomic-embed-text` | Ollama embedding model |
+| `LLM_PROVIDER` | `ollama` | `ollama` or `huggingface` |
+| `EMBED_PROVIDER` | `ollama` | `ollama` or `huggingface` |
+| `HF_CHAT_MODEL` | `Qwen/Qwen2.5-0.5B-Instruct` | HF chat model |
+| `HF_EMBED_MODEL` | `sentence-transformers/all-MiniLM-L6-v2` | HF embedding model |
+| `RERANKER_MODEL` | `cross-encoder/ms-marco-MiniLM-L-6-v2` | Cross-encoder reranker |
+| `CHROMA_PATH` | `./chroma_db` | Chroma persistence path |
+| `OCR_ENABLED` | `true` | Enable OCR fallback for scanned PDFs |
+
+## 9. Failure modes and safeguards
+
+- **Scanned PDF with no text layer**: OCR fallback; clear error if OCR produces nothing/missing deps.
+- **No relevant chunks**: API returns a grounded "not found" response (`grounded=false`, empty sources).
+- **LLM unavailable**: `/ask` returns 503 with provider-specific troubleshooting hint.
+- **Legacy/broken Chroma collections**: listing skips bad collections and logs a warning.
+- **Embedding/provider change**: existing vectors may be incompatible; re-index documents.
+
+## 10. Observability and evaluation
+
+- Runtime logs use simple `[pdf]`, `[store]`, `[retrieve]`, `[rerank]`, `[delete]` prefixes.
+- `/health` exposes active config/provider/model names.
+- `/debug/{doc_id}` exposes collection/chunk inspection for development.
+- `eval/run_eval.py` measures end-to-end behavior (grounded flag, expected page, keyword signals) and supports hybrid vs vector comparison.
+- `eval/make_dashboard.py` renders a markdown summary from accumulated history.
+
+## 11. Known limitations
+
+- No authentication/multi-user isolation.
+- No streaming responses yet.
+- OCR quality depends on scan quality.
+- Eval is lightweight (sanity checks), not a full benchmark suite.
+- Small local models may produce weaker answers even when retrieval is correct.
+- Document metadata is inferred from Chroma metadata (no separate metadata DB).
+
