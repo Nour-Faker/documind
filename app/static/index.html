@@ -3,17 +3,17 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>RAG PDF Q&A</title>
+  <title>DocuMind</title>
   <style>
     :root { --bg:#0f1020; --card:#181a2e; --muted:#a7a9c0; --text:#f3f4fb; --accent:#8b7cf6; --accent2:#4cc9f0; --ok:#5bd6a2; --warn:#ffcf6e; --border:#2a2d45; }
     * { box-sizing: border-box; }
     body { margin:0; font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: radial-gradient(1200px 600px at 10% -10%, #2a1f55, transparent), var(--bg); color:var(--text); }
-    .wrap { max-width: 1100px; margin: 0 auto; padding: 28px 18px 48px; }
+    .wrap { max-width: 1180px; margin: 0 auto; padding: 28px 18px 48px; }
     header { margin-bottom: 20px; }
     h1 { margin:0 0 6px; font-size: 28px; letter-spacing: .2px; }
     p.lead { margin:0; color:var(--muted); }
-    .grid { display:grid; grid-template-columns: 1fr 1.2fr; gap: 16px; margin-top: 18px; }
-    @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+    .grid { display:grid; grid-template-columns: 1fr 1.25fr; gap: 16px; margin-top: 18px; }
+    @media (max-width: 980px) { .grid { grid-template-columns: 1fr; } }
     .card { background: linear-gradient(180deg, rgba(255,255,255,.02), rgba(255,255,255,0)), var(--card); border:1px solid var(--border); border-radius: 14px; padding: 18px; }
     h2 { margin:0 0 12px; font-size: 16px; color:#e6e7f2; }
     label { display:block; font-size: 13px; color:var(--muted); margin-bottom: 6px; }
@@ -42,6 +42,11 @@
     .doc .name { font-weight:600; }
     .doc .id { color:var(--muted); font-size:11px; word-break: break-all; }
     .doc button { padding:6px 10px; font-size:12px; }
+    .chat { margin-top: 10px; border:1px solid #2e3358; background:#12142a; border-radius:10px; padding:10px; max-height: 260px; overflow:auto; display:flex; flex-direction:column; gap:8px; }
+    .msg { padding:8px 10px; border-radius:10px; font-size:13px; line-height:1.45; white-space:pre-wrap; }
+    .msg.user { background:#24305a; align-self:flex-end; max-width:92%; }
+    .msg.assistant { background:#1a1f3a; border:1px solid #30365f; align-self:flex-start; max-width:96%; }
+    .msg .role { font-size:11px; color:#b8bce0; margin-bottom:4px; display:block; }
     footer { margin-top:18px; color:var(--muted); font-size:12px; }
     code { background:#232746; padding:2px 6px; border-radius:6px; }
   </style>
@@ -49,8 +54,8 @@
 <body>
   <div class="wrap">
     <header>
-      <h1>RAG PDF Q&A</h1>
-      <p class="lead">Upload a document (PDF/TXT/MD), ask a question, and get an answer grounded in the document with cited sources. Built for real documents (reports, manuals, policies, course notes) — runs locally.</p>
+      <h1>DocuMind</h1>
+      <p class="lead">Upload a document (PDF/TXT/MD), ask questions, and get grounded answers with cited sources. Now with chat sessions for follow-up questions.</p>
     </header>
 
     <div class="grid">
@@ -72,12 +77,25 @@
       </section>
 
       <section class="card">
-        <h2>2. Ask a question</h2>
+        <h2>2. Ask questions (chat)</h2>
         <label for="docId">Document</label>
-        <select id="docId"><option value="">Upload a document first…</option></select>
+        <select id="docId"><option value="">Upload a document first.</option></select>
+        <div style="height:10px"></div>
+        <div class="row">
+          <div>
+            <label for="sessionId">Chat session</label>
+            <select id="sessionId"><option value="">No session (single question)</option></select>
+          </div>
+          <div style="flex:0 0 auto; align-self:end; display:flex; gap:8px;">
+            <button id="newSessionBtn" class="secondary" style="width:auto;">New session</button>
+            <button id="deleteSessionBtn" class="secondary" style="width:auto;">Delete</button>
+          </div>
+        </div>
+        <div id="sessionStatus" class="status"></div>
+
         <div style="height:10px"></div>
         <label for="question">Question</label>
-        <textarea id="question" placeholder="e.g. What is the main conclusion of this document?"></textarea>
+        <textarea id="question" placeholder="e.g. What are the clinic hours? Then ask a follow-up like: What about Saturdays?"></textarea>
         <div style="height:10px"></div>
         <div class="row">
           <div>
@@ -116,7 +134,11 @@
         <div id="askStatus" class="status"></div>
 
         <div style="height:14px"></div>
-        <h2>Answer</h2>
+        <h2>Chat history</h2>
+        <div id="chat" class="chat"><div class="muted">No messages yet. Create/select a session to keep follow-up context.</div></div>
+
+        <div style="height:14px"></div>
+        <h2>Latest answer details</h2>
         <div id="answerMeta" class="muted"></div>
         <div id="answer" class="answer muted">No answer yet.</div>
         <div id="sources" class="sources"></div>
@@ -124,7 +146,7 @@
     </div>
 
     <footer>
-      Tip: this UI talks to the same API you can call directly. See <code>/docs</code> for the Swagger UI.
+      Tip: this UI talks to the same API you can call directly. See <code>/docs</code> for Swagger.
     </footer>
   </div>
 
@@ -132,8 +154,11 @@
 const $ = (id) => document.getElementById(id);
 const uploadStatus = $('uploadStatus');
 const askStatus = $('askStatus');
+const sessionStatus = $('sessionStatus');
 const docsEl = $('docs');
 const docSelect = $('docId');
+const sessionSelect = $('sessionId');
+const chatEl = $('chat');
 
 function setStatus(el, msg, kind) {
   el.textContent = msg || '';
@@ -144,13 +169,66 @@ function escapeHtml(s) {
   return (s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 
+function renderChat(messages) {
+  if (!messages || !messages.length) {
+    chatEl.innerHTML = '<div class="muted">No messages in this session yet.</div>';
+    return;
+  }
+  chatEl.innerHTML = messages.map(m => `
+    <div class="msg ${m.role === 'user' ? 'user' : 'assistant'}">
+      <span class="role">${m.role === 'user' ? 'You' : 'DocuMind'}${m.grounded === false ? ' (not found)' : ''}</span>
+      ${escapeHtml(m.content)}
+    </div>`).join('');
+  chatEl.scrollTop = chatEl.scrollHeight;
+}
+
+async function loadSessions(docId, preferredSessionId) {
+  sessionSelect.innerHTML = '<option value="">No session (single question)</option>';
+  if (!docId) {
+    renderChat([]);
+    return;
+  }
+  try {
+    const res = await fetch('/api/v1/sessions?doc_id=' + encodeURIComponent(docId));
+    const data = await res.json();
+    const sessions = data.sessions || [];
+    for (const s of sessions) {
+      const opt = document.createElement('option');
+      opt.value = s.session_id;
+      opt.textContent = `${s.title} (${s.message_count} msgs)`;
+      if (preferredSessionId && s.session_id === preferredSessionId) opt.selected = true;
+      sessionSelect.appendChild(opt);
+    }
+    if (sessionSelect.value) {
+      await loadSessionDetail(sessionSelect.value);
+    } else {
+      renderChat([]);
+    }
+  } catch (e) {
+    setStatus(sessionStatus, 'Could not load sessions.', 'err');
+  }
+}
+
+async function loadSessionDetail(sessionId) {
+  if (!sessionId) { renderChat([]); return; }
+  try {
+    const res = await fetch('/api/v1/sessions/' + encodeURIComponent(sessionId));
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || 'Failed to load session');
+    renderChat(data.messages || []);
+    setStatus(sessionStatus, `Session loaded: ${data.title}`, 'ok');
+  } catch (e) {
+    setStatus(sessionStatus, 'Could not load session: ' + e.message, 'err');
+  }
+}
+
 async function loadDocs(selectId) {
   try {
     const res = await fetch('/api/v1/documents');
     const data = await res.json();
     const docs = data.documents || [];
     docsEl.innerHTML = docs.length ? '' : '<div class="muted">No documents indexed yet.</div>';
-    docSelect.innerHTML = docs.length ? '' : '<option value="">Upload a document first…</option>';
+    docSelect.innerHTML = docs.length ? '' : '<option value="">Upload a document first.</option>';
     for (const d of docs) {
       const opt = document.createElement('option');
       opt.value = d.doc_id;
@@ -163,7 +241,7 @@ async function loadDocs(selectId) {
       row.innerHTML = `
         <div style="min-width:0">
           <div class="name">${escapeHtml(d.filename)}</div>
-          <div class="id">${escapeHtml(d.doc_id)} · ${d.chunks_stored} chunks</div>
+          <div class="id">${escapeHtml(d.doc_id)} • ${d.chunks_stored} chunks</div>
         </div>
         <div class="row" style="flex:0 0 auto; gap:6px;">
           <button class="secondary" data-use="${escapeHtml(d.doc_id)}">Use</button>
@@ -171,8 +249,9 @@ async function loadDocs(selectId) {
         </div>`;
       docsEl.appendChild(row);
     }
-    docsEl.querySelectorAll('[data-use]').forEach(btn => btn.onclick = () => { docSelect.value = btn.dataset.use; });
+    docsEl.querySelectorAll('[data-use]').forEach(btn => btn.onclick = async () => { docSelect.value = btn.dataset.use; await loadSessions(docSelect.value); });
     docsEl.querySelectorAll('[data-del]').forEach(btn => btn.onclick = () => deleteDoc(btn.dataset.del));
+    await loadSessions(docSelect.value, sessionSelect.value);
   } catch (e) {
     docsEl.innerHTML = '<div class="muted">Could not load documents.</div>';
   }
@@ -184,12 +263,47 @@ async function deleteDoc(docId) {
   await loadDocs(docSelect.value === docId ? null : docSelect.value);
 }
 
+docSelect.onchange = async () => { await loadSessions(docSelect.value); };
+sessionSelect.onchange = async () => { await loadSessionDetail(sessionSelect.value); };
+
+$('newSessionBtn').onclick = async () => {
+  const docId = docSelect.value;
+  if (!docId) { setStatus(sessionStatus, 'Select a document first.', 'err'); return; }
+  try {
+    const res = await fetch('/api/v1/sessions', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ doc_id: docId, title: 'New chat' })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || 'Failed to create session');
+    await loadSessions(docId, data.session_id);
+    setStatus(sessionStatus, 'New session created.', 'ok');
+  } catch (e) {
+    setStatus(sessionStatus, 'Could not create session: ' + e.message, 'err');
+  }
+};
+
+$('deleteSessionBtn').onclick = async () => {
+  const sessionId = sessionSelect.value;
+  if (!sessionId) { setStatus(sessionStatus, 'Select a session to delete.', 'err'); return; }
+  if (!confirm('Delete this chat session?')) return;
+  try {
+    const res = await fetch('/api/v1/sessions/' + encodeURIComponent(sessionId), { method: 'DELETE' });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || 'Failed to delete session');
+    await loadSessions(docSelect.value);
+    setStatus(sessionStatus, 'Session deleted.', 'ok');
+  } catch (e) {
+    setStatus(sessionStatus, 'Could not delete session: ' + e.message, 'err');
+  }
+};
+
 $('uploadBtn').onclick = async () => {
   const file = $('pdf').files[0];
   if (!file) { setStatus(uploadStatus, 'Choose a PDF/TXT/MD file first.', 'err'); return; }
   const btn = $('uploadBtn');
   btn.disabled = true;
-  setStatus(uploadStatus, 'Uploading and indexing… (first run may download models)', '');
+  setStatus(uploadStatus, 'Uploading and indexing... (first run may download models)', '');
   try {
     const fd = new FormData();
     fd.append('file', file);
@@ -212,15 +326,23 @@ $('askBtn').onclick = async () => {
   if (!question) { setStatus(askStatus, 'Type a question.', 'err'); return; }
   const btn = $('askBtn');
   btn.disabled = true;
-  setStatus(askStatus, 'Retrieving, reranking, and generating answer…', '');
+  setStatus(askStatus, 'Retrieving, reranking, and generating answer...', '');
   $('answer').textContent = '';
   $('answer').className = 'answer muted';
   $('sources').innerHTML = '';
   $('answerMeta').innerHTML = '';
   try {
-    const payload = { doc_id: docId, question, top_k: parseInt($('topK').value, 10), answer_style: $('style').value };
+    const payload = {
+      doc_id: docId,
+      question,
+      top_k: parseInt($('topK').value, 10),
+      answer_style: $('style').value,
+      retrieval_mode: $('mode').value
+    };
     const lang = $('lang').value.trim();
     if (lang) payload.language = lang;
+    if (sessionSelect.value) payload.session_id = sessionSelect.value;
+
     const res = await fetch('/api/v1/ask', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -233,7 +355,7 @@ $('askBtn').onclick = async () => {
     const grounded = data.grounded
       ? '<span class="grounded-yes">Grounded in sources</span>'
       : '<span class="grounded-no">Not found in document</span>';
-    $('answerMeta').innerHTML = `${grounded} <span class="muted">· ${data.sources.length} source chunk(s)</span>`;
+    $('answerMeta').innerHTML = `${grounded} <span class="muted">• ${data.sources.length} source chunk(s) • mode ${escapeHtml(data.retrieval_mode || '')}</span>`;
     $('sources').innerHTML = (data.sources || []).map((s, i) => `
       <div class="source">
         <div class="meta">
@@ -243,10 +365,22 @@ $('askBtn').onclick = async () => {
           <span>chunk ${s.chunk_index}</span>
           <span class="score">similarity ${Number(s.similarity).toFixed(3)}</span>
           <span class="score">rerank ${Number(s.rerank_score).toFixed(3)}</span>
-          ${s.hybrid_score !== undefined && s.hybrid_score !== null ? `<span class="score">hybrid ${Number(s.hybrid_score).toFixed(3)}</span>` : ""}
+          ${s.hybrid_score !== undefined && s.hybrid_score !== null ? `<span class="score">hybrid ${Number(s.hybrid_score).toFixed(3)}</span>` : ''}
         </div>
         <div class="text">${escapeHtml(s.text)}</div>
       </div>`).join('');
+
+    if (data.chat_history && data.chat_history.length) {
+      renderChat(data.chat_history);
+    } else if (sessionSelect.value) {
+      await loadSessionDetail(sessionSelect.value);
+    } else {
+      renderChat([
+        { role: 'user', content: question },
+        { role: 'assistant', content: data.answer, grounded: data.grounded }
+      ]);
+    }
+    $('question').value = '';
     setStatus(askStatus, '', 'ok');
   } catch (e) {
     setStatus(askStatus, 'Ask failed: ' + e.message, 'err');
@@ -260,11 +394,3 @@ loadDocs();
 </script>
 </body>
 </html>
-
-
-
-
-
-
-
-

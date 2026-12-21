@@ -1,9 +1,10 @@
 ﻿import os
-from typing import List
+from typing import List, Optional
 
 from fastapi import APIRouter, HTTPException
 
-from app.models import AskRequest, AskResponse, SourceChunk
+from app.models import AskRequest, AskResponse, ChatMessageModel, SourceChunk
+from app.services.chat_store import chat_store
 from app.services.reranker import rerank
 from app.services.retriever import get_collection, retrieve_chunks
 
@@ -99,6 +100,32 @@ def _style_instruction(style: str) -> str:
     return "Be clear and concise."
 
 
+def _build_retrieval_question(question: str, history: List[dict]) -> str:
+    """Use recent user questions to make follow-ups retrieval-friendly."""
+    if not history:
+        return question
+    recent_user = [m["content"] for m in history if m.get("role") == "user" and m.get("content")]
+    # Keep it short to avoid noisy embeddings.
+    tail = recent_user[-2:]
+    if not tail:
+        return question
+    context = " | ".join(tail)
+    return f"{context}\nFollow-up question: {question}"
+
+
+def _build_chat_history_text(history: List[dict]) -> str:
+    if not history:
+        return "(no previous chat)"
+    lines = []
+    for m in history[-6:]:
+        role = "User" if m.get("role") == "user" else "Assistant"
+        content = (m.get("content") or "").strip().replace("\n", " ")
+        if len(content) > 300:
+            content = content[:300] + "..."
+        lines.append(f"{role}: {content}")
+    return "\n".join(lines)
+
+
 @router.post("/ask", response_model=AskResponse)
 def ask_question(request: AskRequest):
     # Confirm the document exists.
@@ -111,34 +138,63 @@ def ask_question(request: AskRequest):
     except Exception:
         raise HTTPException(status_code=404, detail="Document not found. Upload a PDF first and use its doc_id.")
 
+    # Load session history (optional).
+    session = None
+    history: List[dict] = []
+    if request.session_id:
+        session = chat_store.get_session(request.session_id)
+        if not session:
+            raise HTTPException(status_code=404, detail="Chat session not found. Create a session first.")
+        if session.doc_id != request.doc_id:
+            raise HTTPException(status_code=400, detail="session_id does not belong to the provided doc_id.")
+        history = [
+            {"role": m.role, "content": m.content, "created_at": m.created_at, "grounded": m.grounded}
+            for m in chat_store.get_recent_messages(request.session_id, limit=6)
+        ]
+
+    retrieval_question = _build_retrieval_question(request.question, history)
+
     candidates = retrieve_chunks(
         doc_id=request.doc_id,
-        question=request.question,
+        question=retrieval_question,
         top_k=max(request.top_k * 3, 10),
         score_threshold=0.15,
         mode=request.retrieval_mode,
     )
 
     if not candidates:
+        answer = (
+            "I cannot find this information in the document. "
+            "Try rephrasing the question, asking a more specific question, or uploading a text-based/OCR'd PDF."
+        )
+        grounded = False
+        if request.session_id:
+            chat_store.append_message(request.session_id, "user", request.question)
+            updated = chat_store.append_message(request.session_id, "assistant", answer, grounded=False)
+            if updated:
+                history = [
+                    {"role": m.role, "content": m.content, "created_at": m.created_at, "grounded": m.grounded}
+                    for m in updated.messages[-10:]
+                ]
         return AskResponse(
-            answer=(
-                "I cannot find this information in the document. "
-                "Try rephrasing the question, asking a more specific question, or uploading a text-based/OCR'd PDF."
-            ),
+            answer=answer,
             sources=[],
             doc_id=request.doc_id,
             question=request.question,
-            grounded=False,
+            grounded=grounded,
             retrieval_mode=request.retrieval_mode,
+            session_id=request.session_id,
+            chat_history=[ChatMessageModel(**m) for m in history],
         )
 
-    top_results = rerank(query=request.question, chunks=candidates, top_n=request.top_k)
+    top_results = rerank(query=retrieval_question, chunks=candidates, top_n=request.top_k)
     context = _build_context(top_results)
 
     language_hint = (
         f"Answer in {request.language}." if request.language else "Answer in the same language as the question."
     )
     style_hint = _style_instruction(request.answer_style)
+    chat_history_text = _build_chat_history_text(history)
 
     prompt = f"""You are a careful document assistant for a RAG (Retrieval-Augmented Generation) system.
 Your job is to help a person understand a document by answering their question using ONLY the context below.
@@ -147,12 +203,16 @@ Rules:
 - Use only facts present in the context. Do not use outside knowledge.
 - If the context does not contain the answer, say exactly: "I cannot find this information in the document."
 - When you give an answer, cite the supporting source labels in parentheses, e.g. (page 2, chunk 5).
+- Use the chat history only to understand follow-up questions (like pronouns or "what about..."). Do NOT treat chat history as evidence.
 - {style_hint} {language_hint}
 
-Context:
+Recent chat history (for follow-up understanding only):
+{chat_history_text}
+
+Context from the document:
 {context}
 
-Question: {request.question}
+Current question: {request.question}
 
 Answer:"""
 
@@ -174,6 +234,15 @@ Answer:"""
 
     grounded = _is_grounded(answer)
 
+    if request.session_id:
+        chat_store.append_message(request.session_id, "user", request.question)
+        updated = chat_store.append_message(request.session_id, "assistant", answer, grounded=grounded)
+        if updated:
+            history = [
+                {"role": m.role, "content": m.content, "created_at": m.created_at, "grounded": m.grounded}
+                for m in updated.messages[-10:]
+            ]
+
     return AskResponse(
         answer=answer,
         sources=[
@@ -192,4 +261,6 @@ Answer:"""
         question=request.question,
         grounded=grounded,
         retrieval_mode=request.retrieval_mode,
+        session_id=request.session_id,
+        chat_history=[ChatMessageModel(**m) for m in history],
     )

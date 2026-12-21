@@ -32,47 +32,46 @@ It is intentionally local-first and explicit (no black-box RAG framework orchest
                     | - health/debug endpoints    |
                     +-------------+---------------+
                                   |
-                +-----------------+------------------+
-                |                                    |
-                v                                    v
-   +-------------------------+          +---------------------------+
-   | Upload/index pipeline   |          | Ask/query pipeline        |
-   | app/routers/upload.py   |          | app/routers/ask.py        |
-   +-----------+-------------+          +-------------+-------------+
-               |                                      |
-               v                                      v
-   +-------------------------+          +---------------------------+
-   | Text extraction         |          | Retriever                 |
-   | services/pdf.py         |          | services/retriever.py     |
-   | - PDF text (pypdf)      |          | - embed question          |
-   | - OCR fallback          |          | - vector search (Chroma)  |
-   |   (pypdfium2+RapidOCR)  |          | - BM25 keyword search     |
-   +-----------+-------------+          | - hybrid fusion           |
-               |                        +-------------+-------------+
-               v                                      |
-   +-------------------------+                        v
-   | Chunking                |          +---------------------------+
-   | services/chunker.py     |          | Reranker                  |
-   | - recursive split       |          | services/reranker.py      |
-   | - overlap               |          | - cross-encoder scoring   |
-   | - page/chunk metadata   |          +-------------+-------------+
-   +-----------+-------------+                        |
-               |                                      v
-               v                        +---------------------------+
-   +-------------------------+          | LLM answer generation     |
-   | Embeddings              |          | app/routers/ask.py        |
-   | services/embedder.py    |          | - grounded prompt         |
-   | - Ollama or HuggingFace |          | - Ollama or HuggingFace   |
-   +-----------+-------------+          | - returns answer+sources  |
-               |                        +---------------------------+
-               v
-   +-------------------------+
-   | Vector store            |
-   | ChromaDB (local)        |
-   | services/retriever.py   |
-   | - persistent collection  |
-   | - per-doc namespace     |
-   +-------------------------+
+          +-----------------------+------------------------+
+          |                                                |
+          v                                                v
++-------------------------+                    +---------------------------+
+| Upload/index pipeline   |                    | Ask/query pipeline        |
+| app/routers/upload.py   |                    | app/routers/ask.py        |
++-----------+-------------+                    +-------------+-------------+
+            |                                                |
+            v                                                v
++-------------------------+                    +---------------------------+
+| Text extraction         |                    | Session history (optional) |
+| services/pdf.py         |                    | services/chat_store.py    |
+| - PDF text (pypdf)      |                    | - recent turns per doc    |
+| - OCR fallback          |                    +-------------+-------------+
+|   (pypdfium2+RapidOCR)  |                                  |
++-----------+-------------+                                  v
+            |                                  +---------------------------+
+            v                                  | Retriever                 |
++-------------------------+                    | services/retriever.py     |
+| Chunking                |                    | - embed question          |
+| services/chunker.py     |                    | - vector search (Chroma)  |
+| - recursive split       |                    | - BM25 keyword search     |
+| - overlap               |                    | - hybrid fusion           |
+| - page/chunk metadata   |                    +-------------+-------------+
++-----------+-------------+                                  |
+            |                                                v
+            v                                  +---------------------------+
++-------------------------+                    | Reranker                  |
+| Embeddings              |                    | services/reranker.py      |
+| services/embedder.py    |                    | - cross-encoder scoring   |
+| - Ollama or HuggingFace |                    +-------------+-------------+
++-----------+-------------+                                  |
+            |                                                v
+            v                                  +---------------------------+
++-------------------------+                    | LLM answer generation     |
+| Vector store            |                    | app/routers/ask.py        |
+| ChromaDB (local)        |                    | - grounded prompt         |
+| services/retriever.py   |                    | - Ollama or HuggingFace   |
+| - persistent collection  |                   | - returns answer+sources  |
++-------------------------+                    +---------------------------+
 ```
 
 ## 3. Components and responsibilities
@@ -81,17 +80,19 @@ It is intentionally local-first and explicit (no black-box RAG framework orchest
 |---|---|---|
 | API entrypoint | `app/main.py` | Creates FastAPI app, mounts routers under `/api/v1`, serves UI at `/`, exposes `/health` and `/debug/{doc_id}`. |
 | Upload router | `app/routers/upload.py` | Accepts PDF/TXT/MD uploads, orchestrates indexing, lists/deletes indexed documents. |
-| Ask router | `app/routers/ask.py` | Validates question request, retrieves+ranks context, builds grounded prompt, calls LLM, returns answer/citations. |
+| Ask router | `app/routers/ask.py` | Validates question request, loads session history (optional), retrieves+ranks context, builds grounded prompt, calls LLM, returns answer/citations. |
+| Sessions router | `app/routers/sessions.py` | Creates/lists/reads/deletes chat sessions for follow-up questions. |
 | PDF/text extraction | `app/services/pdf.py` | Extracts PDF text page-by-page; detects scanned/empty pages and falls back to OCR. |
 | Chunking | `app/services/chunker.py` | Splits text into overlapping chunks; preserves page provenance (`[[PAGE N]]` markers). |
 | Embeddings | `app/services/embedder.py` | Converts text to vectors. Provider-swappable (`ollama` or `huggingface`), lazy imports. |
 | Retrieval/storage | `app/services/retriever.py` | Stores chunks+embeddings in Chroma; performs vector, BM25, or hybrid retrieval; lists/deletes docs. |
 | BM25 | `app/services/bm25.py` | Small in-project BM25 keyword scorer (no external search engine). |
 | Reranker | `app/services/reranker.py` | Cross-encoder reranks candidate chunks by (question, chunk) relevance. |
+| Chat store | `app/services/chat_store.py` | In-memory per-document chat sessions/messages for follow-up context. |
 | Schemas | `app/models.py` | Pydantic request/response contracts and API validation. |
-| Web UI | `app/static/index.html` | Minimal static UI for upload/list/ask/delete. |
+| Web UI | `app/static/index.html` | Minimal static UI for upload/list/ask/delete + chat sessions. |
 | Evaluation | `eval/run_eval.py`, `eval/gold_clinic.json`, `eval/make_dashboard.py` | Runs API-level eval cases, saves reports/history, generates markdown dashboard. |
-| Tests/CI | `tests/*`, `.github/workflows/ci.yml` | Unit tests for core retrieval/chunking logic; CI runs pytest on push/PR. |
+| Tests/CI | `tests/*`, `.github/workflows/ci.yml` | Unit tests for core retrieval/chunking/chat logic; CI runs pytest on push/PR. |
 
 ## 4. Indexing flow (upload)
 
@@ -128,9 +129,13 @@ Endpoint: `POST /api/v1/upload`
 Endpoint: `POST /api/v1/ask`
 
 1. **Validate request** (`models.py` / FastAPI)
-   - `doc_id`, `question`, `top_k`, `answer_style`, `retrieval_mode`, optional `language`.
+   - `doc_id`, `question`, `top_k`, `answer_style`, `retrieval_mode`, optional `language`, optional `session_id`.
 2. **Confirm document exists** (`retriever.get_collection`).
-3. **Retrieve candidates** (`retriever.retrieve_chunks`)
+3. **Load chat history (optional)** (`chat_store.py`)
+   - If `session_id` is provided, validate session exists and belongs to the same `doc_id`.
+   - Load recent messages for follow-up context.
+4. **Retrieve candidates** (`retriever.retrieve_chunks`)
+   - Build a retrieval query using the current question + recent user follow-up context (session-aware).
    - Embed question.
    - Vector search in Chroma (`n_results` larger when hybrid).
    - Compute vector similarity as `1 - cosine_distance` (clamped to [0,1]).
@@ -140,16 +145,19 @@ Endpoint: `POST /api/v1/ask`
      - min-max normalize vector and BM25 scores,
      - fuse: `hybrid_score = 0.7 * vector + 0.3 * bm25`.
    - If BM25 fails, fall back to vector-only.
-4. **Rerank** (`services/reranker.py`)
+5. **Rerank** (`services/reranker.py`)
    - Cross-encoder (`cross-encoder/ms-marco-MiniLM-L-6-v2` by default) scores `(question, chunk)` pairs.
    - Returns top `top_k`.
-5. **Build grounded prompt** (`ask.py`)
+6. **Build grounded prompt** (`ask.py`)
    - Context includes source/page/chunk/similarity labels.
+   - Includes recent chat history only to interpret follow-up phrasing (not as evidence).
    - Rules: use only context; if missing answer say exactly "I cannot find this information in the document."; cite sources.
-6. **Generate answer**
+7. **Generate answer**
    - Ollama chat (`CHAT_MODEL`) or Hugging Face text-generation (`HF_CHAT_MODEL`).
-7. **Return response**
-   - `answer`, `grounded` (heuristic refusal-marker check), `sources` (text/page/chunk/similarity/rerank/hybrid), `retrieval_mode`.
+8. **Persist chat turn (optional)**
+   - Append user question + assistant answer to the session store.
+9. **Return response**
+   - `answer`, `grounded` (heuristic refusal-marker check), `sources` (text/page/chunk/similarity/rerank/hybrid), `retrieval_mode`, `session_id`, `chat_history`.
 
 ## 6. Data model
 
@@ -160,10 +168,15 @@ Endpoint: `POST /api/v1/ask`
 - `page_number` (int, optional; mainly for PDFs)
 - `created_at` (UTC ISO timestamp)
 
+### In-memory chat session (chat_store)
+- `session_id`, `doc_id`, `title`, timestamps
+- `messages[]`: `role` (`user`/`assistant`), `content`, `created_at`, optional `grounded`
+
 ### API schemas (Pydantic)
-- `AskRequest`: question + retrieval/generation options.
+- `AskRequest`: question + retrieval/generation options + optional `session_id`.
 - `SourceChunk`: evidence returned to the user.
-- `AskResponse`: answer + `grounded` + sources.
+- `AskResponse`: answer + `grounded` + sources + optional session history.
+- `CreateSessionRequest`, `ChatSessionModel`, `ChatSessionDetail`, `SessionListResponse`.
 - `UploadResponse`, `DocumentInfo`, `DocumentListResponse`.
 
 ## 7. Key design decisions
@@ -172,6 +185,7 @@ Endpoint: `POST /api/v1/ask`
 - **Citations are first-class**: page/chunk/scores are returned so answers can be audited.
 - **Hybrid retrieval**: vectors handle paraphrases; BM25 handles exact terms/numbers/names.
 - **Two-stage ranking**: cheap vector/BM25 candidate retrieval + more accurate cross-encoder reranking.
+- **Session-aware follow-ups**: chat history is used for follow-up understanding, but document chunks remain the evidence.
 - **Local-first**: Ollama + local Chroma keep data on-machine by default.
 - **Provider abstraction by env vars**: swap Ollama/Hugging Face without changing API shape.
 - **Lazy imports for heavy deps**: avoids import-time failures and keeps lightweight unit tests/CI possible.
@@ -201,6 +215,7 @@ See `.env.example`.
 - **LLM unavailable**: `/ask` returns 503 with provider-specific troubleshooting hint.
 - **Legacy/broken Chroma collections**: listing skips bad collections and logs a warning.
 - **Embedding/provider change**: existing vectors may be incompatible; re-index documents.
+- **Chat sessions are in-memory**: sessions reset on server restart (acceptable for local demo; persist later).
 
 ## 10. Observability and evaluation
 
@@ -214,8 +229,8 @@ See `.env.example`.
 
 - No authentication/multi-user isolation.
 - No streaming responses yet.
+- Chat sessions are not persisted to disk/database yet.
 - OCR quality depends on scan quality.
 - Eval is lightweight (sanity checks), not a full benchmark suite.
 - Small local models may produce weaker answers even when retrieval is correct.
 - Document metadata is inferred from Chroma metadata (no separate metadata DB).
-

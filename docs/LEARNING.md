@@ -63,8 +63,8 @@ Code path:
 7. `app/services/reranker.py` - second-stage relevance ranking
 8. `app/routers/ask.py` - grounded prompting and answer generation
 9. `app/models.py` - API contract (what clients send/receive)
-10. `app/main.py` - app wiring, UI, health/debug
-11. `eval/run_eval.py` - how quality is measured
+10. `app/main.py` - app wiring, UI, health/debug`n11. `app/routers/sessions.py` + `app/services/chat_store.py` - follow-up chat sessions
+12. `eval/run_eval.py` - how quality is measured
 
 ## 4. Tools/libraries (what each one does)
 
@@ -168,6 +168,16 @@ Why this matters: "nearest vector" is not always the best answer evidence.
 
 Why this matters: this is the safety/trust layer that turns retrieval into a useful assistant.
 
+## 5.1 Chat sessions (follow-up questions)
+
+pp/services/chat_store.py stores in-memory chat sessions per document. pp/routers/sessions.py exposes CRUD endpoints, and pp/routers/ask.py can use session_id to:
+- load recent messages
+- build a follow-up-aware retrieval query (helps with 'what about Saturday?')
+- include recent chat history in the prompt (for understanding only, not as evidence)
+- save the new user/assistant turn
+
+This is a practical RAG lesson: retrieval should stay grounded in document evidence, but the system still needs conversation context.
+
 ## 6. API contract (what the frontend/clients use)
 
 Main endpoints:
@@ -228,4 +238,5 @@ This is a lightweight sanity eval, useful for regression checks and learning.
 - Better eval metrics (faithfulness/relevance scoring, more cases)
 - Auth + multi-user document isolation
 - Metadata DB for documents/users
+
 
