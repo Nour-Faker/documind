@@ -25,6 +25,7 @@ This repo is intentionally built step by step so you can follow how a simple RAG
 | 12. Documentation architecture guide | Document full architecture, tools, logic, and learning path | `step/12-documentation-architecture-guide` | `55d8fae` | Done |
 | 13. Chat history sessions | Add per-document chat sessions for follow-up questions | `step/13-chat-history-sessions` | `8f31980` | Done |
 | 14. Persist chat sessions (SQLite) | Persist chat sessions/messages across restarts with local SQLite | `step/14-persist-sessions-streaming` | `5a9e7a2` | Done |
+| 15. Streaming answers (SSE) | Stream answer tokens via `/ask/stream`, render partial answers in the UI, keep final grounded+citations contract | `step/15-streaming-answers` | `ba19ba1` | Done |
 
 ## What each step means (learning)
 
@@ -91,6 +92,11 @@ This repo is intentionally built step by step so you can follow how a simple RAG
 **Human problem:** chat history should survive API restarts.
 **RAG/engineering concepts:** local persistence layer, session/message schema, DB-backed state.
 **Key additions:** SQLite-backed `app/services/chat_store.py`, `CHAT_DB_PATH` config, persistence test.
+
+### Step 15 - Streaming answers (SSE)
+**Human problem:** local LLM answers feel slow when the UI waits for the full response.
+**RAG/engineering concepts:** shared retrieval/prompt preparation, incremental generation, SSE event protocol, final-answer contract.
+**Key additions:** `/api/v1/ask/stream`, Ollama `stream=True`, Hugging Face `TextIteratorStreamer`, UI token rendering, streaming unit tests.
 
 ## Branch / milestone convention
 

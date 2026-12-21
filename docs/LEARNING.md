@@ -42,6 +42,7 @@ Question (+ optional session history)
   -> rerank candidates (cross-encoder)
   -> build grounded prompt (context + rules + recent chat)
   -> LLM generates answer
+  -> stream tokens (optional: /ask/stream)
   -> save turn to session (optional)
   -> return answer + grounded flag + citations (+ session history)
 ```
@@ -53,7 +54,7 @@ Code path:
 - `app/services/retriever.py` retrieves candidates from Chroma (+ BM25 fusion).
 - `app/services/bm25.py` scores keyword relevance.
 - `app/services/reranker.py` reranks with a cross-encoder.
-- `app/routers/ask.py` builds the prompt and calls the LLM.
+- `app/routers/ask.py` builds the prompt, calls the LLM, and exposes both JSON (`/ask`) and SSE streaming (`/ask/stream`) paths.
 
 ## 3. Code map (recommended reading order)
 
@@ -75,6 +76,7 @@ Code path:
 ## Runtime / API
 - **Python**: project runtime.
 - **FastAPI** (`app/main.py`, routers): defines HTTP endpoints, request validation, and OpenAPI docs.
+- **FastAPI `StreamingResponse` + Server-Sent Events** (`app/routers/ask.py`): sends incremental answer tokens followed by one final JSON-style event.
 - **Uvicorn**: ASGI server used to run FastAPI (`uvicorn app.main:app --reload`).
 - **Pydantic** (`app/models.py`): schema validation for requests/responses (e.g. `top_k` bounds, allowed `retrieval_mode`).
 
@@ -89,9 +91,9 @@ Code path:
   - We only use the splitter utility, not a full LangChain RAG framework.
 
 ## Embeddings and generation
-- **Ollama** (local server) + `ollama` Python client (`embedder.py`, `ask.py`): local embedding and chat model inference.
+- **Ollama** (local server) + `ollama` Python client (`embedder.py`, `ask.py`): local embedding and chat model inference; chat supports `stream=True`.
 - **sentence-transformers** (`embedder.py`, `reranker.py`): Hugging Face embedding model support and cross-encoder reranker.
-- **transformers** (`ask.py`): Hugging Face text-generation pipeline for LLM answers (optional provider).
+- **transformers** (`ask.py`): Hugging Face text-generation pipeline for LLM answers (optional provider); `TextIteratorStreamer` enables incremental output.
 - **torch**: model runtime backend used by transformer models.
 
 ## Retrieval / storage
@@ -167,14 +169,14 @@ Why this matters: "nearest vector" is not always the best answer evidence.
   - use only provided context
   - say exact "not found" message if missing
   - cite sources (page/chunk)
-- Calls LLM provider (Ollama chat or Hugging Face pipeline).
+- Calls LLM provider (Ollama chat or Hugging Face pipeline), either all at once or as a stream of tokens.
 - Sets `grounded=false` when the answer looks like a refusal/"not found" response.
 
 Why this matters: this is the safety/trust layer that turns retrieval into a useful assistant.
 
 ## 5.1 Chat sessions (follow-up questions)
 
-`app/services/chat_store.py` stores in-memory chat sessions per document. `app/routers/sessions.py` exposes CRUD endpoints, and `app/routers/ask.py` can use  `session_id` to:
+`app/services/chat_store.py` stores chat sessions per document in SQLite. `app/routers/sessions.py` exposes CRUD endpoints, and `app/routers/ask.py` can use  `session_id` to:
 - load recent messages
 - build a follow-up-aware retrieval query (helps with "what about Saturday?")
 - include recent chat history in the prompt (for understanding only, not as evidence)
@@ -187,6 +189,7 @@ This is a practical RAG lesson: retrieval should stay grounded in document evide
 Main endpoints:
 - `POST /api/v1/upload` -> index a document, returns `doc_id`
 - `POST /api/v1/ask` -> grounded answer + citations (optional `session_id`)
+- `POST /api/v1/ask/stream` -> same request, SSE stream (`meta`, `token`*, `done`/`error`)
 - `POST /api/v1/sessions` -> create chat session
 - `GET /api/v1/sessions?doc_id=...` -> list chat sessions
 - `GET /api/v1/sessions/{session_id}` -> get session details/messages
@@ -210,6 +213,7 @@ Important response fields (`AskResponse`):
 - `sources[]` (text, page, chunk, similarity, rerank_score, hybrid_score)
 - `session_id` (optional)
 - `chat_history[]` (when using sessions)
+- SSE `done` event carries the same fields as `AskResponse`.
 
 ## 7. Evaluation logic (how we check quality)
 
@@ -232,6 +236,7 @@ This is a lightweight sanity eval, useful for regression checks and learning.
 - Upload works but `/ask` fails: check Ollama is running and models are pulled (or HF provider config is valid).
 - Weak answers: try a stronger chat model; keep grounding on.
 - Wrong/missing retrieval: test `hybrid` vs `vector`, inspect `/debug/{doc_id}`, adjust chunking/retrieval later.
+- Streaming shows no tokens: check provider logs; SSE emits an `error` event if the LLM call fails after retrieval.
 - Changed embedding model/provider: re-index documents (old vectors are not comparable).
 - Scanned PDF issues: confirm `OCR_ENABLED=true` and OCR deps installed.
 
@@ -245,7 +250,6 @@ This is a lightweight sanity eval, useful for regression checks and learning.
 ## 10. Good next improvements
 
 - Chat history / follow-up questions per document
-- Streaming responses (better UX)
 - Better eval metrics (faithfulness/relevance scoring, more cases)
 - Auth + multi-user document isolation
 - Metadata DB for documents/users

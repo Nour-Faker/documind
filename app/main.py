@@ -11,10 +11,10 @@ app = FastAPI(
     title="DocuMind RAG API",
     description=(
         "Upload documents (PDF/TXT/MD), ask questions, and get grounded answers "
-        "with cited source chunks. Supports persistent chat sessions for follow-up questions (SQLite). "
-        "Runs locally with Ollama or Hugging Face models."
+        "with cited source chunks. Supports persistent chat sessions for follow-up questions (SQLite) "
+        "and streaming answers (SSE). Runs locally with Ollama or Hugging Face models."
     ),
-    version="1.4.0",
+    version="1.5.0",
 )
 
 app.include_router(upload.router, prefix="/api/v1", tags=["documents"])

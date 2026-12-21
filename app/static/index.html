@@ -18,6 +18,7 @@
     h2 { margin:0 0 12px; font-size: 16px; color:#e6e7f2; }
     label { display:block; font-size: 13px; color:var(--muted); margin-bottom: 6px; }
     input[type="file"], input[type="text"], textarea, select { width:100%; background:#101225; color:var(--text); border:1px solid #33375a; border-radius:10px; padding:10px 12px; font:inherit; }
+    input[type="checkbox"] { width:auto; }
     textarea { min-height: 96px; resize: vertical; }
     .row { display:flex; gap:10px; align-items:center; }
     .row > * { flex:1; }
@@ -55,7 +56,7 @@
   <div class="wrap">
     <header>
       <h1>DocuMind</h1>
-      <p class="lead">Upload a document (PDF/TXT/MD), ask questions, and get grounded answers with cited sources. Now with chat sessions for follow-up questions.</p>
+      <p class="lead">Upload a document (PDF/TXT/MD), ask questions, and get grounded answers with cited sources. Chat sessions handle follow-ups, and answers can stream token by token.</p>
     </header>
 
     <div class="grid">
@@ -130,7 +131,12 @@
           </div>
         </div>
         <div style="height:10px"></div>
-        <button id="askBtn">Ask</button>
+        <div class="row">
+          <button id="askBtn">Ask</button>
+          <label style="display:flex; align-items:center; gap:8px; margin:0; white-space:nowrap;">
+            <input id="streamToggle" type="checkbox" checked /> Stream answer
+          </label>
+        </div>
         <div id="askStatus" class="status"></div>
 
         <div style="height:14px"></div>
@@ -167,6 +173,118 @@ function setStatus(el, msg, kind) {
 
 function escapeHtml(s) {
   return (s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function renderSources(sources) {
+  $('sources').innerHTML = (sources || []).map((s, i) => `
+    <div class="source">
+      <div class="meta">
+        <span class="pill">#${i+1}</span>
+        <span>${escapeHtml(s.source || 'document')}</span>
+        <span>page ${s.page_number ?? '?'}</span>
+        <span>chunk ${s.chunk_index}</span>
+        <span class="score">similarity ${Number(s.similarity).toFixed(3)}</span>
+        <span class="score">rerank ${Number(s.rerank_score).toFixed(3)}</span>
+        ${s.hybrid_score !== undefined && s.hybrid_score !== null ? `<span class="score">hybrid ${Number(s.hybrid_score).toFixed(3)}</span>` : ''}
+      </div>
+      <div class="text">${escapeHtml(s.text)}</div>
+    </div>`).join('');
+}
+
+function renderAnswer(data) {
+  $('answer').textContent = data.answer || '';
+  $('answer').className = 'answer';
+  const grounded = data.grounded
+    ? '<span class="grounded-yes">Grounded in sources</span>'
+    : '<span class="grounded-no">Not found in document</span>';
+  $('answerMeta').innerHTML = `${grounded} <span class="muted">• ${(data.sources || []).length} source chunk(s) • mode ${escapeHtml(data.retrieval_mode || '')}</span>`;
+  renderSources(data.sources || []);
+}
+
+async function renderChatAfterAnswer(data, question) {
+  if (data.chat_history && data.chat_history.length) {
+    renderChat(data.chat_history);
+  } else if (sessionSelect.value) {
+    await loadSessionDetail(sessionSelect.value);
+  } else {
+    renderChat([
+      { role: 'user', content: question },
+      { role: 'assistant', content: data.answer, grounded: data.grounded }
+    ]);
+  }
+}
+
+function parseSSEBlock(block) {
+  let event = 'message';
+  const dataLines = [];
+  for (const line of block.replace(/\r\n/g, '\n').split('\n')) {
+    if (!line || line.startsWith(':')) continue;
+    if (line.startsWith('event:')) event = line.slice(6).trim();
+    else if (line.startsWith('data:')) dataLines.push(line.slice(5).replace(/^ /, ''));
+  }
+  return dataLines.length ? { event, data: dataLines.join('\n') } : null;
+}
+
+async function askStream(payload) {
+  const res = await fetch('/api/v1/ask/stream', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+  if (!res.ok) {
+    const text = await res.text();
+    let detail = text;
+    try { detail = JSON.parse(text).detail || text; } catch (e) {}
+    throw new Error(detail);
+  }
+  if (!res.body) throw new Error('Streaming is not supported by this browser.');
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder('utf-8');
+  let buffer = '';
+  let finalData = null;
+  let errorDetail = null;
+  let answerStarted = false;
+
+  const handleBlock = (block) => {
+    const parsed = parseSSEBlock(block);
+    if (!parsed) return;
+    let msg;
+    try { msg = JSON.parse(parsed.data); } catch (e) { return; }
+    if (parsed.event === 'meta') {
+      setStatus(askStatus, 'Context ready. Generating answer...', '');
+      $('answerMeta').textContent = 'Streaming answer...';
+    } else if (parsed.event === 'token') {
+      if (!answerStarted) {
+        $('answer').textContent = '';
+        $('answer').className = 'answer';
+        answerStarted = true;
+      }
+      $('answer').textContent += (msg.text || '');
+    } else if (parsed.event === 'done') {
+      finalData = msg;
+    } else if (parsed.event === 'error') {
+      errorDetail = msg.detail || 'Stream failed.';
+    }
+  };
+
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    let idx;
+    while ((idx = buffer.indexOf('\n\n')) !== -1) {
+      const block = buffer.slice(0, idx);
+      buffer = buffer.slice(idx + 2);
+      handleBlock(block);
+    }
+  }
+  buffer += decoder.decode();
+  if (buffer.trim()) handleBlock(buffer);
+
+  if (errorDetail) throw new Error(errorDetail);
+  if (!finalData) throw new Error('Stream ended without a final answer.');
+  return finalData;
 }
 
 function renderChat(messages) {
@@ -326,7 +444,8 @@ $('askBtn').onclick = async () => {
   if (!question) { setStatus(askStatus, 'Type a question.', 'err'); return; }
   const btn = $('askBtn');
   btn.disabled = true;
-  setStatus(askStatus, 'Retrieving, reranking, and generating answer...', '');
+  const streaming = $('streamToggle').checked;
+  setStatus(askStatus, streaming ? 'Retrieving context and starting stream...' : 'Retrieving, reranking, and generating answer...', '');
   $('answer').textContent = '';
   $('answer').className = 'answer muted';
   $('sources').innerHTML = '';
@@ -343,43 +462,21 @@ $('askBtn').onclick = async () => {
     if (lang) payload.language = lang;
     if (sessionSelect.value) payload.session_id = sessionSelect.value;
 
-    const res = await fetch('/api/v1/ask', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.detail || JSON.stringify(data));
-    $('answer').textContent = data.answer;
-    $('answer').className = 'answer';
-    const grounded = data.grounded
-      ? '<span class="grounded-yes">Grounded in sources</span>'
-      : '<span class="grounded-no">Not found in document</span>';
-    $('answerMeta').innerHTML = `${grounded} <span class="muted">• ${data.sources.length} source chunk(s) • mode ${escapeHtml(data.retrieval_mode || '')}</span>`;
-    $('sources').innerHTML = (data.sources || []).map((s, i) => `
-      <div class="source">
-        <div class="meta">
-          <span class="pill">#${i+1}</span>
-          <span>${escapeHtml(s.source || 'document')}</span>
-          <span>page ${s.page_number ?? '?'}</span>
-          <span>chunk ${s.chunk_index}</span>
-          <span class="score">similarity ${Number(s.similarity).toFixed(3)}</span>
-          <span class="score">rerank ${Number(s.rerank_score).toFixed(3)}</span>
-          ${s.hybrid_score !== undefined && s.hybrid_score !== null ? `<span class="score">hybrid ${Number(s.hybrid_score).toFixed(3)}</span>` : ''}
-        </div>
-        <div class="text">${escapeHtml(s.text)}</div>
-      </div>`).join('');
-
-    if (data.chat_history && data.chat_history.length) {
-      renderChat(data.chat_history);
-    } else if (sessionSelect.value) {
-      await loadSessionDetail(sessionSelect.value);
+    let data;
+    if (streaming) {
+      data = await askStream(payload);
     } else {
-      renderChat([
-        { role: 'user', content: question },
-        { role: 'assistant', content: data.answer, grounded: data.grounded }
-      ]);
+      const res = await fetch('/api/v1/ask', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      data = await res.json();
+      if (!res.ok) throw new Error(data.detail || JSON.stringify(data));
     }
+
+    renderAnswer(data);
+    await renderChatAfterAnswer(data, question);
     $('question').value = '';
     setStatus(askStatus, '', 'ok');
   } catch (e) {
