@@ -1,11 +1,10 @@
 ﻿import argparse
 import json
 import mimetypes
-import os
 import sys
 import urllib.request
 from pathlib import Path
-from typing import Dict, List, Tuple
+from typing import Dict, List
 from uuid import uuid4
 
 
@@ -48,12 +47,12 @@ def _contains_any_keyword(text: str, keywords: List[str]) -> bool:
     return any(k.lower() in t for k in keywords)
 
 
-def evaluate_case(base_url: str, doc_id: str, case: Dict) -> Dict:
+def evaluate_case(base_url: str, doc_id: str, case: Dict, retrieval_mode: str) -> Dict:
     payload = {
         "doc_id": doc_id,
         "question": case["question"],
         "top_k": case.get("top_k", 5),
-        "retrieval_mode": case.get("retrieval_mode", "hybrid"),
+        "retrieval_mode": retrieval_mode,
         "answer_style": "clear",
     }
     try:
@@ -62,6 +61,7 @@ def evaluate_case(base_url: str, doc_id: str, case: Dict) -> Dict:
         return {
             "id": case.get("id"),
             "question": case.get("question"),
+            "retrieval_mode": retrieval_mode,
             "error": str(e),
             "passed": False,
         }
@@ -88,6 +88,7 @@ def evaluate_case(base_url: str, doc_id: str, case: Dict) -> Dict:
     return {
         "id": case.get("id"),
         "question": case.get("question"),
+        "retrieval_mode": retrieval_mode,
         "passed": passed,
         "grounded": grounded,
         "expected_grounded": expected_grounded,
@@ -101,6 +102,20 @@ def evaluate_case(base_url: str, doc_id: str, case: Dict) -> Dict:
     }
 
 
+def run_mode(base_url: str, doc_id: str, cases: List[Dict], mode: str) -> Dict:
+    results = [evaluate_case(base_url, doc_id, case, mode) for case in cases]
+    passed = sum(1 for r in results if r.get("passed"))
+    total = len(results)
+    return {
+        "retrieval_mode": mode,
+        "total": total,
+        "passed": passed,
+        "failed": total - passed,
+        "pass_rate": round((passed / total) * 100, 2) if total else 0.0,
+        "results": results,
+    }
+
+
 def main():
     parser = argparse.ArgumentParser(description="Run a small RAG evaluation against the running API.")
     parser.add_argument("--base-url", default="http://localhost:8000", help="Base URL of the running API")
@@ -108,6 +123,8 @@ def main():
     parser.add_argument("--pdf", default="eval/sample-clinic-guide.pdf", help="PDF to upload before evaluation")
     parser.add_argument("--doc-id", default=None, help="Use existing doc_id instead of uploading PDF")
     parser.add_argument("--out", default="eval/reports/latest-report.json", help="Where to write JSON report")
+    parser.add_argument("--retrieval-mode", default="hybrid", choices=["hybrid", "vector"], help="Retrieval mode")
+    parser.add_argument("--compare", action="store_true", help="Run both hybrid and vector and compare")
     args = parser.parse_args()
 
     base_url = args.base_url.rstrip("/")
@@ -128,33 +145,38 @@ def main():
             sys.exit(2)
         print(f"Uploaded {pdf_path.name} -> doc_id={doc_id}")
 
-    results = [evaluate_case(base_url, doc_id, case) for case in cases]
-    passed = sum(1 for r in results if r.get("passed"))
-    total = len(results)
+    modes = ["hybrid", "vector"] if args.compare else [args.retrieval_mode]
+    runs = [run_mode(base_url, doc_id, cases, mode) for mode in modes]
+
     summary = {
         "base_url": base_url,
         "doc_id": doc_id,
         "upload": upload_info,
-        "total": total,
-        "passed": passed,
-        "failed": total - passed,
-        "pass_rate": round((passed / total) * 100, 2) if total else 0.0,
-        "results": results,
+        "compare": args.compare,
+        "runs": runs,
     }
+    # convenience top-level when single run
+    if len(runs) == 1:
+        summary.update({k: v for k, v in runs[0].items() if k != "results"})
+        summary["results"] = runs[0]["results"]
 
     out_path = Path(args.out)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8")
 
-    print(json.dumps({k: v for k, v in summary.items() if k != "results"}, indent=2))
-    for r in results:
-        status = "PASS" if r.get("passed") else "FAIL"
-        print(f"[{status}] {r.get('id')}: grounded={r.get('grounded')} pages={r.get('pages')} keyword_ok={r.get('keyword_ok')}")
-        if not r.get("passed"):
-            print(f"  answer: {r.get('answer_preview','')}")
-    print(f"Report written to {out_path}")
+    print(json.dumps({k: v for k, v in summary.items() if k not in ("results", "runs")}, indent=2))
+    for run in runs:
+        print(f"\nMode: {run['retrieval_mode']}  pass_rate={run['pass_rate']}% ({run['passed']}/{run['total']})")
+        for r in run["results"]:
+            status = "PASS" if r.get("passed") else "FAIL"
+            print(f"[{status}] {r.get('id')}: grounded={r.get('grounded')} pages={r.get('pages')} keyword_ok={r.get('keyword_ok')}")
+            if not r.get("passed"):
+                print(f"  answer: {r.get('answer_preview','')}")
+    print(f"\nReport written to {out_path}")
 
-    sys.exit(0 if passed == total else 1)
+    # exit success only if all selected runs pass
+    all_ok = all(run["failed"] == 0 for run in runs)
+    sys.exit(0 if all_ok else 1)
 
 
 if __name__ == "__main__":

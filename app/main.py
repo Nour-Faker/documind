@@ -8,9 +8,9 @@ from fastapi.staticfiles import StaticFiles
 from app.routers import ask, upload
 
 app = FastAPI(
-    title="RAG PDF Q&A API",
+    title="DocuMind RAG API",
     description=(
-        "Upload a PDF, ask questions, and get answers grounded in the document "
+        "Upload documents (PDF/TXT/MD), ask questions, and get grounded answers "
         "with cited source chunks. Runs locally with Ollama or Hugging Face models."
     ),
     version="1.2.0",
@@ -71,3 +71,4 @@ def debug_collection(doc_id: str):
         }
     except Exception as e:
         return {"collection_exists": False, "doc_id": doc_id, "error": str(e)}
+
