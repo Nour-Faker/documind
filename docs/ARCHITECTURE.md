@@ -81,16 +81,16 @@ It is intentionally local-first and explicit (no black-box RAG framework orchest
 | API entrypoint | `app/main.py` | Creates FastAPI app, mounts routers under `/api/v1`, serves UI at `/`, exposes `/health` and `/debug/{doc_id}`. |
 | Upload router | `app/routers/upload.py` | Accepts PDF/TXT/MD uploads, orchestrates indexing, lists/deletes indexed documents. |
 | Ask router | `app/routers/ask.py` | Validates question request, loads session history (optional), retrieves+ranks context, builds grounded prompt, calls LLM, returns answer/citations via JSON (`/ask`) or SSE (`/ask/stream`). |
-| Sessions router | `app/routers/sessions.py` | Creates/lists/reads/deletes chat sessions for follow-up questions. |
+| Sessions router | `app/routers/sessions.py` | Creates/lists/reads/renames/deletes chat sessions and clears messages for follow-up questions. |
 | PDF/text extraction | `app/services/pdf.py` | Extracts PDF text page-by-page; detects scanned/empty pages and falls back to OCR. |
 | Chunking | `app/services/chunker.py` | Splits text into overlapping chunks; preserves page provenance (`[[PAGE N]]` markers). |
 | Embeddings | `app/services/embedder.py` | Converts text to vectors. Provider-swappable (`ollama` or `huggingface`), lazy imports. |
 | Retrieval/storage | `app/services/retriever.py` | Stores chunks+embeddings in Chroma; performs vector, BM25, or hybrid retrieval; lists/deletes docs. |
 | BM25 | `app/services/bm25.py` | Small in-project BM25 keyword scorer (no external search engine). |
 | Reranker | `app/services/reranker.py` | Cross-encoder reranks candidate chunks by (question, chunk) relevance. |
-| Chat store | `app/services/chat_store.py` | SQLite-backed per-document chat sessions/messages for follow-up context. |
+| Chat store | `app/services/chat_store.py` | SQLite-backed per-document chat sessions/messages for follow-up context, with rename and clear-messages operations. |
 | Schemas | `app/models.py` | Pydantic request/response contracts and API validation. |
-| Web UI | `app/static/index.html` | Static UI for upload/list/ask/delete, chat sessions, streaming answers, and expandable/copyable source evidence. |
+| Web UI | `app/static/index.html` | Static UI for upload/list/ask/delete, chat sessions (create/rename/clear/delete), streaming answers, and expandable/copyable source evidence. |
 | Evaluation | `eval/run_eval.py`, `eval/gold_clinic.json`, `eval/make_dashboard.py` | Runs API-level eval cases, saves reports/history, generates markdown dashboard. |
 | Tests/CI | `tests/*`, `.github/workflows/ci.yml` | Unit tests for core retrieval/chunking/chat logic; CI runs pytest on push/PR. |
 
@@ -181,7 +181,7 @@ Endpoints: `POST /api/v1/ask` (JSON) and `POST /api/v1/ask/stream` (SSE)
 - `SourceChunk`: evidence returned to the user (text, page/chunk, raw scores, rank, selection reasons, score summary).
 - `AskResponse`: answer + `grounded` + sources + optional session history.
 - SSE events: `meta` (ids/source_count), `token` (`text`), `done` (`AskResponse`), `error` (`detail`).
-- `CreateSessionRequest`, `ChatSessionModel`, `ChatSessionDetail`, `SessionListResponse`.
+- `CreateSessionRequest`, `RenameSessionRequest`, `ChatSessionModel`, `ChatSessionDetail`, `SessionListResponse`.
 - `UploadResponse`, `DocumentInfo`, `DocumentListResponse`.
 
 ## 7. Key design decisions

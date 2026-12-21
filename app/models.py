@@ -79,6 +79,15 @@ class CreateSessionRequest(BaseModel):
     title: Optional[str] = Field(None, description="Optional session title")
 
 
+class RenameSessionRequest(BaseModel):
+    title: str = Field(
+        ...,
+        min_length=1,
+        max_length=120,
+        description="New chat session title (1-120 characters).",
+    )
+
+
 class SessionListResponse(BaseModel):
     sessions: List[ChatSessionModel]
 

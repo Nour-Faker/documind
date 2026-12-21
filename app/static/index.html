@@ -94,9 +94,11 @@
             <label for="sessionId">Chat session</label>
             <select id="sessionId"><option value="">No session (single question)</option></select>
           </div>
-          <div style="flex:0 0 auto; align-self:end; display:flex; gap:8px;">
-            <button id="newSessionBtn" class="secondary" style="width:auto;">New session</button>
-            <button id="deleteSessionBtn" class="secondary" style="width:auto;">Delete</button>
+          <div style="flex:0 0 auto; align-self:end; display:flex; gap:6px;">
+            <button id="newSessionBtn" class="secondary mini" style="width:auto;">New</button>
+            <button id="renameSessionBtn" class="secondary mini" style="width:auto;">Rename</button>
+            <button id="clearSessionBtn" class="secondary mini" style="width:auto;">Clear chat</button>
+            <button id="deleteSessionBtn" class="secondary mini" style="width:auto;">Delete</button>
           </div>
         </div>
         <div id="sessionStatus" class="status"></div>
@@ -485,6 +487,42 @@ $('newSessionBtn').onclick = async () => {
     setStatus(sessionStatus, 'New session created.', 'ok');
   } catch (e) {
     setStatus(sessionStatus, 'Could not create session: ' + e.message, 'err');
+  }
+};
+
+$('renameSessionBtn').onclick = async () => {
+  const sessionId = sessionSelect.value;
+  if (!sessionId) { setStatus(sessionStatus, 'Select a session to rename.', 'err'); return; }
+  const current = sessionSelect.options[sessionSelect.selectedIndex].textContent.split(' (')[0];
+  const title = prompt('New session title:', current);
+  if (title === null) return;
+  try {
+    const res = await fetch('/api/v1/sessions/' + encodeURIComponent(sessionId), {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || 'Failed to rename session');
+    await loadSessions(docSelect.value, sessionId);
+    setStatus(sessionStatus, `Session renamed to "${data.title}".`, 'ok');
+  } catch (e) {
+    setStatus(sessionStatus, 'Could not rename session: ' + e.message, 'err');
+  }
+};
+
+$('clearSessionBtn').onclick = async () => {
+  const sessionId = sessionSelect.value;
+  if (!sessionId) { setStatus(sessionStatus, 'Select a session to clear.', 'err'); return; }
+  if (!confirm('Clear all messages in this session? The session and its title will be kept.')) return;
+  try {
+    const res = await fetch('/api/v1/sessions/' + encodeURIComponent(sessionId) + '/messages', { method: 'DELETE' });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || 'Failed to clear chat');
+    await loadSessions(docSelect.value, sessionId);
+    renderChat(data.messages || []);
+    setStatus(sessionStatus, 'Chat cleared. The session is still available.', 'ok');
+  } catch (e) {
+    setStatus(sessionStatus, 'Could not clear chat: ' + e.message, 'err');
   }
 };
 

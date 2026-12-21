@@ -47,3 +47,32 @@ def test_chat_store_persists_across_instances(tmp_path):
     assert loaded.doc_id == "doc1"
     assert len(loaded.messages) == 2
     assert loaded.messages[0].content == "Hello"
+
+
+def test_chat_store_rename_and_clear_messages(tmp_path):
+    db = str(tmp_path / "chat.db")
+    store = ChatStore(db_path=db)
+    s = store.create_session(doc_id="doc1", title="New chat")
+    store.append_message(s.session_id, "user", "What are the hours?")
+
+    renamed = store.rename_session(s.session_id, "  Clinic hours  ")
+    assert renamed is not None
+    assert renamed.title == "Clinic hours"
+
+    cleared = store.clear_messages(s.session_id)
+    assert cleared is not None
+    assert cleared.title == "Clinic hours"
+    assert cleared.messages == []
+
+    reopened = ChatStore(db_path=db).get_session(s.session_id)
+    assert reopened is not None
+    assert reopened.title == "Clinic hours"
+    assert reopened.messages == []
+
+
+def test_chat_store_rejects_blank_rename(tmp_path):
+    store = ChatStore(db_path=str(tmp_path / "chat.db"))
+    s = store.create_session(doc_id="doc1")
+
+    assert store.rename_session(s.session_id, "   ") is None
+    assert store.get_session(s.session_id).title == "New chat"
