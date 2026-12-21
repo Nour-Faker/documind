@@ -11,9 +11,9 @@ app = FastAPI(
     title="RAG PDF Q&A API",
     description=(
         "Upload a PDF, ask questions, and get answers grounded in the document "
-        "with cited source chunks. Runs locally with Ollama + ChromaDB."
+        "with cited source chunks. Runs locally with Ollama or Hugging Face models."
     ),
-    version="1.1.0",
+    version="1.2.0",
 )
 
 app.include_router(upload.router, prefix="/api/v1", tags=["documents"])
@@ -36,9 +36,13 @@ def home():
 def health():
     return {
         "status": "ok",
+        "llm_provider": os.getenv("LLM_PROVIDER", "ollama"),
+        "embed_provider": os.getenv("EMBED_PROVIDER", "ollama"),
         "ollama_host": os.getenv("OLLAMA_HOST", "http://localhost:11434"),
         "chat_model": os.getenv("CHAT_MODEL", "tinyllama"),
         "embed_model": os.getenv("EMBED_MODEL", "nomic-embed-text"),
+        "hf_chat_model": os.getenv("HF_CHAT_MODEL", "Qwen/Qwen2.5-0.5B-Instruct"),
+        "hf_embed_model": os.getenv("HF_EMBED_MODEL", "sentence-transformers/all-MiniLM-L6-v2"),
     }
 
 

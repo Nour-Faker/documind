@@ -1,20 +1,67 @@
 ﻿import os
 from typing import List
 
-import ollama
 from fastapi import APIRouter, HTTPException
 
 from app.models import AskRequest, AskResponse, SourceChunk
 from app.services.reranker import rerank
 from app.services.retriever import get_collection, retrieve_chunks
 
+LLM_PROVIDER = os.getenv("LLM_PROVIDER", "ollama").lower()
 OLLAMA_HOST = os.getenv("OLLAMA_HOST", "http://localhost:11434")
 if not OLLAMA_HOST.startswith("http"):
     OLLAMA_HOST = f"http://{OLLAMA_HOST}"
 CHAT_MODEL = os.getenv("CHAT_MODEL", "tinyllama")
+HF_CHAT_MODEL = os.getenv("HF_CHAT_MODEL", "Qwen/Qwen2.5-0.5B-Instruct")
 
-client = ollama.Client(host=OLLAMA_HOST)
+_ollama_client = None
+_hf_pipe = None
 router = APIRouter()
+
+
+def _get_ollama_client():
+    global _ollama_client
+    if _ollama_client is None:
+        import ollama  # lazy import
+
+        _ollama_client = ollama.Client(host=OLLAMA_HOST)
+    return _ollama_client
+
+
+def _get_hf_pipe():
+    global _hf_pipe
+    if _hf_pipe is None:
+        from transformers import pipeline  # lazy import
+
+        print(f"[llm] loading Hugging Face chat model: {HF_CHAT_MODEL}")
+        try:
+            _hf_pipe = pipeline("text-generation", model=HF_CHAT_MODEL)
+        except Exception:
+            # Fallback for environments/models requiring explicit device mapping.
+            _hf_pipe = pipeline("text-generation", model=HF_CHAT_MODEL, device_map="auto")
+    return _hf_pipe
+
+
+def _generate_answer(prompt: str) -> str:
+    if LLM_PROVIDER == "huggingface":
+        pipe = _get_hf_pipe()
+        out = pipe(
+            prompt,
+            max_new_tokens=350,
+            do_sample=False,
+            return_full_text=False,
+        )
+        if out and isinstance(out, list):
+            return str(out[0].get("generated_text", "")).strip()
+        return ""
+
+    client = _get_ollama_client()
+    response = client.chat(
+        model=CHAT_MODEL,
+        messages=[{"role": "user", "content": prompt}],
+        options={"temperature": 0.1},
+    )
+    return (response.get("message", {}) or {}).get("content", "").strip()
 
 
 def _build_context(chunks: List[dict]) -> str:
@@ -110,21 +157,18 @@ Question: {request.question}
 Answer:"""
 
     try:
-        response = client.chat(
-            model=CHAT_MODEL,
-            messages=[{"role": "user", "content": prompt}],
-            options={"temperature": 0.1},
-        )
+        answer = _generate_answer(prompt)
     except Exception as e:
-        raise HTTPException(
-            status_code=503,
-            detail=(
-                f"LLM request failed ({e}). "
-                f"Make sure Ollama is running and the model '{CHAT_MODEL}' is pulled."
-            ),
+        detail = (
+            f"LLM request failed ({e}). "
+            f"Provider={LLM_PROVIDER}. "
         )
+        if LLM_PROVIDER == "huggingface":
+            detail += f"Check HF_CHAT_MODEL='{HF_CHAT_MODEL}' and that transformers/torch are installed."
+        else:
+            detail += f"Make sure Ollama is running and the model '{CHAT_MODEL}' is pulled."
+        raise HTTPException(status_code=503, detail=detail)
 
-    answer = (response.get("message", {}) or {}).get("content", "").strip()
     if not answer:
         answer = "I cannot find this information in the document."
 
