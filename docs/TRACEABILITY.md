@@ -24,6 +24,7 @@ This repo is intentionally built step by step so you can follow how a simple RAG
 | 11. Eval dashboard/history | Save eval run history and generate a markdown dashboard for comparisons | `step/11-eval-dashboard-history` | `6dfe88f` | Done |
 | 12. Documentation architecture guide | Document full architecture, tools, logic, and learning path | `step/12-documentation-architecture-guide` | `55d8fae` | Done |
 | 13. Chat history sessions | Add per-document chat sessions for follow-up questions | `step/13-chat-history-sessions` | `8f31980` | Done |
+| 14. Persist chat sessions (SQLite) | Persist chat sessions/messages across restarts with local SQLite | `step/14-persist-sessions-streaming` | `5a9e7a2` | Done |
 
 ## What each step means (learning)
 
@@ -85,6 +86,11 @@ This repo is intentionally built step by step so you can follow how a simple RAG
 **Human problem:** real users ask follow-up questions ("what about Saturday?", "and the price?").
 **RAG concepts:** conversational context, follow-up-aware retrieval query, session state.
 **Key additions:** `app/services/chat_store.py`, `app/routers/sessions.py`, session-aware `/ask`, chat UI.
+
+### Step 14 - Persist chat sessions (SQLite)
+**Human problem:** chat history should survive API restarts.
+**RAG/engineering concepts:** local persistence layer, session/message schema, DB-backed state.
+**Key additions:** SQLite-backed `app/services/chat_store.py`, `CHAT_DB_PATH` config, persistence test.
 
 ## Branch / milestone convention
 

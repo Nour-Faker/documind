@@ -180,7 +180,7 @@ Why this matters: this is the safety/trust layer that turns retrieval into a use
 - include recent chat history in the prompt (for understanding only, not as evidence)
 - save the new user/assistant turn
 
-This is a practical RAG lesson: retrieval should stay grounded in document evidence, but the system still needs conversation context.
+This is a practical RAG lesson: retrieval should stay grounded in document evidence, but the system still needs conversation context. Persisting sessions makes the feature usable across restarts.
 
 ## 6. API contract (what the frontend/clients use)
 

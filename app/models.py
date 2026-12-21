@@ -101,3 +101,4 @@ class DocumentInfo(BaseModel):
 
 class DocumentListResponse(BaseModel):
     documents: List[DocumentInfo]
+

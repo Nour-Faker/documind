@@ -88,7 +88,7 @@ It is intentionally local-first and explicit (no black-box RAG framework orchest
 | Retrieval/storage | `app/services/retriever.py` | Stores chunks+embeddings in Chroma; performs vector, BM25, or hybrid retrieval; lists/deletes docs. |
 | BM25 | `app/services/bm25.py` | Small in-project BM25 keyword scorer (no external search engine). |
 | Reranker | `app/services/reranker.py` | Cross-encoder reranks candidate chunks by (question, chunk) relevance. |
-| Chat store | `app/services/chat_store.py` | In-memory per-document chat sessions/messages for follow-up context. |
+| Chat store | `app/services/chat_store.py` | SQLite-backed per-document chat sessions/messages for follow-up context. |
 | Schemas | `app/models.py` | Pydantic request/response contracts and API validation. |
 | Web UI | `app/static/index.html` | Minimal static UI for upload/list/ask/delete + chat sessions. |
 | Evaluation | `eval/run_eval.py`, `eval/gold_clinic.json`, `eval/make_dashboard.py` | Runs API-level eval cases, saves reports/history, generates markdown dashboard. |
@@ -168,7 +168,7 @@ Endpoint: `POST /api/v1/ask`
 - `page_number` (int, optional; mainly for PDFs)
 - `created_at` (UTC ISO timestamp)
 
-### In-memory chat session (chat_store)
+### Persisted chat session (SQLite chat_store)
 - `session_id`, `doc_id`, `title`, timestamps
 - `messages[]`: `role` (`user`/`assistant`), `content`, `created_at`, optional `grounded`
 
@@ -207,6 +207,7 @@ See `.env.example`.
 | `RERANKER_MODEL` | `cross-encoder/ms-marco-MiniLM-L-6-v2` | Cross-encoder reranker |
 | `CHROMA_PATH` | `./chroma_db` | Chroma persistence path |
 | `OCR_ENABLED` | `true` | Enable OCR fallback for scanned PDFs |
+| `CHAT_DB_PATH` | `./chat_history.db` | SQLite file for persisted chat sessions/messages |
 
 ## 9. Failure modes and safeguards
 
@@ -215,7 +216,7 @@ See `.env.example`.
 - **LLM unavailable**: `/ask` returns 503 with provider-specific troubleshooting hint.
 - **Legacy/broken Chroma collections**: listing skips bad collections and logs a warning.
 - **Embedding/provider change**: existing vectors may be incompatible; re-index documents.
-- **Chat sessions are in-memory**: sessions reset on server restart (acceptable for local demo; persist later).
+- **Chat sessions are local SQLite files**: persisted across restarts, but still no auth/multi-user isolation.
 
 ## 10. Observability and evaluation
 
@@ -229,7 +230,7 @@ See `.env.example`.
 
 - No authentication/multi-user isolation.
 - No streaming responses yet.
-- Chat sessions are not persisted to disk/database yet.
+- Chat session DB is local SQLite (no auth / multi-user isolation).
 - OCR quality depends on scan quality.
 - Eval is lightweight (sanity checks), not a full benchmark suite.
 - Small local models may produce weaker answers even when retrieval is correct.

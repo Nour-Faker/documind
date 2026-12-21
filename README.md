@@ -88,6 +88,7 @@ More detail: `docs/ARCHITECTURE.md` and `docs/LEARNING.md`.
 | Ollama (+ `ollama` Python client) | Local LLM/embeddings | Local/private inference, easy model switching |
 | Hugging Face (`sentence-transformers`, `transformers`) | Optional LLM/embeddings | Alternative provider when not using Ollama |
 | ChromaDB | Vector database | Local persistent vector storage + similarity search |
+| SQLite (chat_history.db) | Chat session persistence | Keeps follow-up chat history across API restarts |
 | BM25 (custom `app/services/bm25.py`) | Keyword retrieval | Exact-term matching (names/numbers/IDs) |
 | sentence-transformers CrossEncoder | Reranking | Better relevance scoring than vector similarity alone |
 | PyTorch (`torch`) | Model runtime | Backend for transformer models/reranker |
@@ -176,6 +177,7 @@ Copy `.env.example` to `.env` as needed.
 | `RERANKER_MODEL` | `cross-encoder/ms-marco-MiniLM-L-6-v2` | Cross-encoder reranker model |
 | `CHROMA_PATH` | `./chroma_db` | Chroma persistence directory |
 | `OCR_ENABLED` | `true` | PDF OCR fallback on/off |
+| `CHAT_DB_PATH` | `./chat_history.db` | SQLite file for chat sessions/messages |
 
 ### Switch to Hugging Face (optional)
 
@@ -266,6 +268,7 @@ This repo is intentionally built as milestones (branches + commits):
 - Step 11: eval history + dashboard
 - Step 12: full documentation/architecture/learning guide
 - Step 13: chat sessions for follow-up questions
+- Step 14: persisted chat sessions (SQLite)
 
 See the full log in `docs/TRACEABILITY.md`.
 
@@ -273,7 +276,7 @@ See the full log in `docs/TRACEABILITY.md`.
 
 - OCR quality depends on scan quality.
 - Small local models (e.g. `tinyllama`) can give weak wording even when retrieval is correct.
-- Chat sessions are in-memory (reset when the server restarts) and not user-isolated.
+- Chat sessions are stored locally in SQLite (chat_history.db) but are not user-isolated (no auth).
 - No authentication/multi-user isolation yet.
 - No streaming responses yet.
 - Evaluation is a small sanity set, not a full benchmark.
@@ -284,3 +287,4 @@ See the full log in `docs/TRACEABILITY.md`.
 - Do not commit `.env` or secrets.
 - Keep API keys local; rotate any exposed key.
 - Do not upload sensitive personal documents to shared deployments without auth/isolation.
+
