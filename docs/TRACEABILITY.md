@@ -22,7 +22,7 @@ This repo is intentionally built step by step so you can follow how a simple RAG
 | 8. Evaluation starter | Add gold Q&A set and API evaluation runner | `step/08-evaluation-starter` | `cc40759` | Done |
 | 9. Eval compare + branding + TXT/MD | Compare hybrid vs vector, improve branding, support TXT/MD ingestion | `step/09-eval-compare-and-branding` | `3b95521` | Done |
 | 11. Eval dashboard/history | Save eval run history and generate a markdown dashboard for comparisons | `step/11-eval-dashboard-history` | `6dfe88f` | Done |
-| 12. Documentation architecture guide | Document full architecture, tools, logic, and learning path | `step/12-documentation-architecture-guide` | _pending_ | In progress |
+| 12. Documentation architecture guide | Document full architecture, tools, logic, and learning path | `step/12-documentation-architecture-guide` | `55d8fae` | Done |
 
 ## What each step means (learning)
 
@@ -98,3 +98,4 @@ git log --oneline --decorate --graph --all
 # jump to a milestone
 git checkout step/03-grounded-rag-ui
 ```
+
