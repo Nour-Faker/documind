@@ -3,13 +3,13 @@
 This roadmap focuses on making DocuMind more useful in the real world and better for learning RAG.
 
 ## Priority 1 - Real user value (recommended next)
-- **Better source UX** (best next step)
-  - Why: citations are the trust layer; users should inspect them quickly.
-  - Learn: progressive disclosure, copy-to-clipboard, highlighting retrieved text.
-- **Session management polish**
-  - Rename chat sessions, clear chat, show last updated time in UI.
+- **Session management polish** (best next step)
+  - Why: chat sessions exist but users cannot rename or clear them.
+  - Learn: small CRUD additions, UI state refresh, safe destructive actions.
 - **Streaming controls**
   - Add stop/regenerate buttons and show token count/latency in the UI.
+- **Open the cited page in a PDF viewer**
+  - Store uploaded files locally and pass `page_number` to a viewer fragment.
 
 ## Priority 2 - RAG quality
 - **Stronger evaluation**
@@ -32,16 +32,17 @@ This roadmap focuses on making DocuMind more useful in the real world and better
 - **PII warning / deployment guidance**
 - **Secret hygiene** (keep `.env` local, rotate exposed keys)
 
-## Suggested next implementation (Step 16)
+## Suggested next implementation (Step 17)
 
-**Better source UX (inspectable citations)**
+**Session management polish (rename + clear chat)**
 
 Why this is a strong next step:
-- Grounded answers are only useful when people can verify them.
-- Current sources are readable but flat; users need faster navigation.
+- Sessions persist, but the current UI only supports create/select/delete.
+- Rename and clear are everyday actions that make the chat feature feel complete.
+- It is low-risk and teaches careful state refresh after mutations.
 
 Suggested scope:
-- Click-to-expand/collapse source chunks.
-- Copy source text and jump to the cited page/chunk.
-- Show why a chunk was selected (hybrid/rerank scores explained in plain language).
-- Add tests for any new API/UI-facing metadata.
+- `PATCH /api/v1/sessions/{id}` to rename a session.
+- `DELETE /api/v1/sessions/{id}/messages` to clear chat history while keeping the session.
+- Add rename/clear buttons in the UI with confirmation for clear.
+- Add tests for store methods and API behavior.

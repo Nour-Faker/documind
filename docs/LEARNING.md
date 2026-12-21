@@ -44,6 +44,7 @@ Question (+ optional session history)
   -> LLM generates answer
   -> stream tokens (optional: /ask/stream)
   -> save turn to session (optional)
+  -> explain why each source chunk was selected
   -> return answer + grounded flag + citations (+ session history)
 ```
 
@@ -65,7 +66,7 @@ Code path:
 5. `app/services/retriever.py` - vector DB storage + retrieval modes
 6. `app/services/bm25.py` - keyword scoring (hybrid half)
 7. `app/services/reranker.py` - second-stage relevance ranking
-8. `app/routers/ask.py` - grounded prompting and answer generation
+8. `app/routers/ask.py` - grounded prompting, answer generation, streaming, and source explanations
 9. `app/models.py` - API contract (what clients send/receive)
 10. `app/main.py` - app wiring, UI, health/debug
 11. `app/routers/sessions.py` + `app/services/chat_store.py` - follow-up chat sessions
@@ -78,7 +79,7 @@ Code path:
 - **FastAPI** (`app/main.py`, routers): defines HTTP endpoints, request validation, and OpenAPI docs.
 - **FastAPI `StreamingResponse` + Server-Sent Events** (`app/routers/ask.py`): sends incremental answer tokens followed by one final JSON-style event.
 - **Uvicorn**: ASGI server used to run FastAPI (`uvicorn app.main:app --reload`).
-- **Pydantic** (`app/models.py`): schema validation for requests/responses (e.g. `top_k` bounds, allowed `retrieval_mode`).
+- **Pydantic** (`app/models.py`): schema validation for requests/responses (e.g. `top_k` bounds, allowed `retrieval_mode`, source explanation fields).
 
 ## Ingestion / parsing
 - **pypdf** (`app/services/pdf.py`): extracts text from digital PDFs page by page.
@@ -105,6 +106,7 @@ Code path:
 ## Quality / engineering
 - **pytest** (`tests/`): unit tests for core logic (chunker, BM25, hybrid fusion).
 - **GitHub Actions** (`.github/workflows/ci.yml`): runs tests on push/PR.
+- **Browser DOM / Clipboard APIs** (`app/static/index.html`): expand/collapse evidence, copy source text, and jump from answer citations to source cards.
 - **Docker / docker-compose**: containerized run and persistent Chroma volume.
 
 ## 5. What each service does (logic details)
@@ -171,6 +173,7 @@ Why this matters: "nearest vector" is not always the best answer evidence.
   - cite sources (page/chunk)
 - Calls LLM provider (Ollama chat or Hugging Face pipeline), either all at once or as a stream of tokens.
 - Sets `grounded=false` when the answer looks like a refusal/"not found" response.
+- Adds `rank`, `selection_reasons[]`, and `score_summary` to each source so retrieval decisions can be inspected.
 
 Why this matters: this is the safety/trust layer that turns retrieval into a useful assistant.
 
@@ -210,7 +213,7 @@ Important request fields (`AskRequest`):
 Important response fields (`AskResponse`):
 - `answer`
 - `grounded`
-- `sources[]` (text, page, chunk, similarity, rerank_score, hybrid_score)
+- `sources[]` (text, page, chunk, similarity, rerank_score, hybrid_score, rank, selection_reasons, score_summary)
 - `session_id` (optional)
 - `chat_history[]` (when using sessions)
 - SSE `done` event carries the same fields as `AskResponse`.
@@ -249,7 +252,7 @@ This is a lightweight sanity eval, useful for regression checks and learning.
 
 ## 10. Good next improvements
 
-- Chat history / follow-up questions per document
+- Session management polish (rename/clear sessions)
 - Better eval metrics (faithfulness/relevance scoring, more cases)
 - Auth + multi-user document isolation
 - Metadata DB for documents/users
