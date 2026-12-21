@@ -1,16 +1,16 @@
-﻿# What to Add Next (Prioritized)
+# What to Add Next (Prioritized)
 
 This roadmap focuses on making DocuMind more useful in the real world and better for learning RAG.
 
 ## Priority 1 - Real user value (recommended next)
-- **Chat history / follow-up questions per document** (best next step)
-  - Why: real users ask follow-ups ("what about weekends?", "and the price?").
-  - Learn: conversation state, query rewriting, retrieval with chat context.
+- **Persist chat sessions (SQLite)** (best next step)
+  - Why: current sessions are in-memory and disappear on restart.
+  - Learn: simple persistence layer, session/message schema, migrations.
 - **Streaming answers**
   - Why: better UX, especially with local models.
   - Learn: FastAPI streaming responses + incremental UI updates.
 - **Better source UX**
-  - Click-to-expand/copy sources, highlight cited page/chunk, show "why this chunk was selected".
+  - Click-to-expand/copy sources, highlight cited page/chunk, show why this chunk was selected.
 
 ## Priority 2 - RAG quality
 - **Stronger evaluation**
@@ -33,17 +33,17 @@ This roadmap focuses on making DocuMind more useful in the real world and better
 - **PII warning / deployment guidance**
 - **Secret hygiene** (keep `.env` local, rotate exposed keys)
 
-## Suggested next implementation (Step 13)
+## Suggested next implementation (Step 14)
 
-**Chat history per document (session-based)**
+**Persist chat sessions + streaming answers**
 
-Why this is the best next step:
-- High user impact (natural conversation)
-- Teaches an important RAG concept: follow-up questions need context
-- Fits the existing architecture without a rewrite
+Why this is a strong next step:
+- Current chat sessions are in-memory only (lost on restart)
+- Streaming improves UX for local LLMs
+- Teaches production concerns (state persistence, incremental responses)
 
 Suggested scope:
-- Add a session/chat ID per document
-- Store recent turns (in memory first, then SQLite)
-- Add a "rewrite question using chat history" step before retrieval
-- Show chat history in the UI and API responses
+- Persist sessions/messages in SQLite
+- Add streaming response mode for `/ask` (SSE or chunked streaming)
+- Add clear chat / rename session UX
+- Add tests for session persistence and ask-with-session API behavior
