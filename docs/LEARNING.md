@@ -179,13 +179,13 @@ Why this matters: this is the safety/trust layer that turns retrieval into a use
 
 ## 5.1 Chat sessions (follow-up questions)
 
-`app/services/chat_store.py` stores chat sessions per document in SQLite. `app/routers/sessions.py` exposes CRUD endpoints, and `app/routers/ask.py` can use  `session_id` to:
+`app/services/chat_store.py` stores chat sessions per document in SQLite. `app/routers/sessions.py` exposes create/list/read/rename/clear/delete endpoints, and `app/routers/ask.py` can use  `session_id` to:
 - load recent messages
 - build a follow-up-aware retrieval query (helps with "what about Saturday?")
 - include recent chat history in the prompt (for understanding only, not as evidence)
 - save the new user/assistant turn
 
-This is a practical RAG lesson: retrieval should stay grounded in document evidence, but the system still needs conversation context. Persisting sessions makes the feature usable across restarts.
+This is a practical RAG lesson: retrieval should stay grounded in document evidence, but the system still needs conversation context. Persisting sessions makes the feature usable across restarts. Renaming and clearing messages keep long-lived sessions organized without losing the session itself.
 
 ## 6. API contract (what the frontend/clients use)
 
@@ -196,6 +196,8 @@ Main endpoints:
 - `POST /api/v1/sessions` -> create chat session
 - `GET /api/v1/sessions?doc_id=...` -> list chat sessions
 - `GET /api/v1/sessions/{session_id}` -> get session details/messages
+- `PATCH /api/v1/sessions/{session_id}` -> rename a session
+- `DELETE /api/v1/sessions/{session_id}/messages` -> clear messages, keep the session
 - `DELETE /api/v1/sessions/{session_id}` -> delete chat session
 - `GET /api/v1/documents` -> list indexed docs
 - `DELETE /api/v1/documents/{doc_id}` -> delete indexed doc
@@ -252,7 +254,7 @@ This is a lightweight sanity eval, useful for regression checks and learning.
 
 ## 10. Good next improvements
 
-- Session management polish (rename/clear sessions)
+- More source UX (open the cited PDF page in a viewer)
 - Better eval metrics (faithfulness/relevance scoring, more cases)
 - Auth + multi-user document isolation
 - Metadata DB for documents/users

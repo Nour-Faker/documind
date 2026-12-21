@@ -3,13 +3,13 @@
 This roadmap focuses on making DocuMind more useful in the real world and better for learning RAG.
 
 ## Priority 1 - Real user value (recommended next)
-- **Session management polish** (best next step)
-  - Why: chat sessions exist but users cannot rename or clear them.
-  - Learn: small CRUD additions, UI state refresh, safe destructive actions.
+- **Open the cited page in a PDF viewer** (best next step)
+  - Why: citations are clickable inside the UI, but users still cannot see the original page.
+  - Learn: storing uploaded files, deep-linking with page fragments, safe file serving.
 - **Streaming controls**
   - Add stop/regenerate buttons and show token count/latency in the UI.
-- **Open the cited page in a PDF viewer**
-  - Store uploaded files locally and pass `page_number` to a viewer fragment.
+- **Session list polish**
+  - Show last-updated time and sort sessions by recency.
 
 ## Priority 2 - RAG quality
 - **Stronger evaluation**
@@ -32,17 +32,16 @@ This roadmap focuses on making DocuMind more useful in the real world and better
 - **PII warning / deployment guidance**
 - **Secret hygiene** (keep `.env` local, rotate exposed keys)
 
-## Suggested next implementation (Step 17)
+## Suggested next implementation (Step 18)
 
-**Session management polish (rename + clear chat)**
+**Open the cited page in a PDF viewer**
 
 Why this is a strong next step:
-- Sessions persist, but the current UI only supports create/select/delete.
-- Rename and clear are everyday actions that make the chat feature feel complete.
-- It is low-risk and teaches careful state refresh after mutations.
+- Citation-to-evidence navigation already works; the missing piece is the original document page.
+- It completes the verification loop: answer -> source chunk -> original page.
 
 Suggested scope:
-- `PATCH /api/v1/sessions/{id}` to rename a session.
-- `DELETE /api/v1/sessions/{id}/messages` to clear chat history while keeping the session.
-- Add rename/clear buttons in the UI with confirmation for clear.
-- Add tests for store methods and API behavior.
+- Persist uploaded files to a local uploads directory keyed by `doc_id` (with size limits).
+- Add an endpoint to stream the original file for a document.
+- Extend source cards with an "Open page" link using a PDF viewer page fragment.
+- Add tests for file storage/serving and keep TXT/MD sources text-only.

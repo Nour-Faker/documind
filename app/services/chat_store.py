@@ -192,6 +192,48 @@ class ChatStore:
             finally:
                 conn.close()
 
+    def rename_session(self, session_id: str, title: str) -> Optional[ChatSession]:
+        clean_title = (title or "").strip()
+        if not clean_title:
+            return None
+        clean_title = clean_title[:120]
+        now = _now()
+        with self._lock:
+            conn = self._connect()
+            try:
+                cur = conn.execute(
+                    "UPDATE chat_sessions SET title = ?, updated_at = ? WHERE session_id = ?",
+                    (clean_title, now, session_id),
+                )
+                conn.commit()
+                if cur.rowcount == 0:
+                    return None
+            finally:
+                conn.close()
+        return self.get_session(session_id)
+
+    def clear_messages(self, session_id: str) -> Optional[ChatSession]:
+        """Delete messages but keep the session and its title."""
+        now = _now()
+        with self._lock:
+            conn = self._connect()
+            try:
+                exists = conn.execute(
+                    "SELECT 1 FROM chat_sessions WHERE session_id = ?",
+                    (session_id,),
+                ).fetchone()
+                if not exists:
+                    return None
+                conn.execute("DELETE FROM chat_messages WHERE session_id = ?", (session_id,))
+                conn.execute(
+                    "UPDATE chat_sessions SET updated_at = ? WHERE session_id = ?",
+                    (now, session_id),
+                )
+                conn.commit()
+            finally:
+                conn.close()
+        return self.get_session(session_id)
+
     def append_message(self, session_id: str, role: str, content: str, grounded: Optional[bool] = None, max_messages: int = 40) -> Optional[ChatSession]:
         now = _now()
         with self._lock:

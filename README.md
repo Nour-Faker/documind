@@ -11,7 +11,7 @@ It is built to solve a real problem: **document overload**. Instead of reading l
 - **Grounded Q&A**: answers are generated from retrieved document context only; if missing, the API returns a "not found" style answer and `grounded=false`.
 - **Citations for verification**: each answer returns source chunks with page/chunk/similarity/rerank/hybrid scores.
 - **Hybrid retrieval**: combines BM25 keyword search + vector semantic search, then reranks with a cross-encoder.
-- **Chat sessions (follow-ups)**: create a session per document so follow-up questions can use recent chat context for retrieval/prompting.
+- **Chat sessions (follow-ups)**: create a session per document so follow-up questions can use recent chat context for retrieval/prompting; rename or clear chats as needed.
 - **Streaming answers (SSE)**: watch the answer appear token by token in the UI or through `/api/v1/ask/stream`.
 - **Inspectable citations**: expand/copy source chunks, click citations to jump to evidence, and read why each chunk was selected.
 - **Document ingestion**: PDF/TXT/MD upload. PDFs use native extraction first, then OCR fallback for scanned/image-only pages.
@@ -113,7 +113,7 @@ app/
   routers/
     upload.py             # upload/list/delete documents
     ask.py                # grounded Q&A (normal + SSE streaming, session-aware)
-    sessions.py           # chat session CRUD endpoints
+    sessions.py           # chat session CRUD + rename/clear endpoints
   services/
     pdf.py                # PDF extraction + OCR fallback
     chunker.py            # page-aware chunking
@@ -208,6 +208,8 @@ Restart the API and **re-index documents** after changing embedding provider/mod
 - `POST /api/v1/sessions` - create a chat session for a document
 - `GET /api/v1/sessions?doc_id=...` - list chat sessions (optionally filter by document)
 - `GET /api/v1/sessions/{session_id}` - get session details/messages
+- `PATCH /api/v1/sessions/{session_id}` - rename a session
+- `DELETE /api/v1/sessions/{session_id}/messages` - clear messages but keep the session
 - `DELETE /api/v1/sessions/{session_id}` - delete a chat session
 - `GET /health` - config/health info
 - `GET /debug/{doc_id}` - dev helper to inspect stored chunks
@@ -304,6 +306,7 @@ This repo is intentionally built as milestones (branches + commits):
 - Step 14: persisted chat sessions (SQLite)
 - Step 15: streaming answers (SSE) + incremental UI
 - Step 16: inspectable citations + explainable source selection
+- Step 17: session management polish (rename + clear chat)
 
 See the full log in `docs/TRACEABILITY.md`.
 
