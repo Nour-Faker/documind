@@ -19,6 +19,7 @@ The API returns:
 - an answer
 - `grounded` (whether the answer is supported by retrieved context)
 - cited source chunks (page/chunk/similarity/rerank/hybrid scores)
+- plain-language source explanations (`rank`, `selection_reasons[]`, `score_summary`)
 
 ## 2) Why it is useful
 
@@ -87,6 +88,8 @@ For incremental answers, use `POST /api/v1/ask/stream` with the **same JSON body
 - `done`: final answer/citations (same fields as `/ask`)
 - `error`: provider failure detail
 
+Each returned source can be expanded/copied in the UI. Answer citations such as `(page 2, chunk 4)` are clickable and jump to the matching source card.
+
 Example:
 
 ```json
@@ -126,7 +129,7 @@ Options:
 5. `app/routers/ask.py` builds a grounded prompt and calls the configured LLM.
    - `/api/v1/ask` returns the completed answer as JSON.
    - `/api/v1/ask/stream` streams tokens as SSE and ends with a final `done` event.
-6. Response includes answer + citations + `grounded` (+ session history when `session_id` is used).
+6. Response includes answer + citations + `grounded` (+ session history when `session_id` is used), plus why each source was selected.
 
 ## 6) Configuration (important)
 

@@ -12,9 +12,10 @@ app = FastAPI(
     description=(
         "Upload documents (PDF/TXT/MD), ask questions, and get grounded answers "
         "with cited source chunks. Supports persistent chat sessions for follow-up questions (SQLite) "
-        "and streaming answers (SSE). Runs locally with Ollama or Hugging Face models."
+        "and streaming answers (SSE). Sources include expandable text and plain-language selection explanations. "
+        "Runs locally with Ollama or Hugging Face models."
     ),
-    version="1.5.0",
+    version="1.6.0",
 )
 
 app.include_router(upload.router, prefix="/api/v1", tags=["documents"])

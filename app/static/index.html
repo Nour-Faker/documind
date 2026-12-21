@@ -32,9 +32,16 @@
     .pill { display:inline-block; padding:3px 8px; border-radius:999px; background:#232746; color:#cfd2ee; font-size:12px; margin-right:6px; }
     .answer { white-space: pre-wrap; line-height: 1.55; }
     .sources { margin-top: 14px; display:flex; flex-direction:column; gap:10px; }
-    .source { border:1px solid #30345a; background:#12142a; border-radius:10px; padding:10px 12px; }
+    .source { border:1px solid #30345a; background:#12142a; border-radius:10px; padding:10px 12px; scroll-margin-top: 12px; }
+    .source:target, .source.flash { box-shadow: 0 0 0 2px var(--accent2); }
     .source .meta { font-size:12px; color:#b8bce0; margin-bottom:6px; display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
-    .source .text { font-size: 13px; color:#d8daea; white-space: pre-wrap; max-height: 180px; overflow:auto; }
+    .source .why { font-size:12px; color:#cfd2ee; margin-top:8px; line-height:1.45; }
+    .source .why-list { margin:6px 0 0 18px; padding:0; font-size:12px; color:#b8bce0; line-height:1.45; }
+    .source .text { font-size: 13px; color:#d8daea; white-space: pre-wrap; overflow:auto; }
+    .source .text.collapsed { max-height: 110px; overflow:hidden; }
+    .source .actions { display:flex; gap:8px; margin-top:8px; }
+    button.mini { padding:5px 9px; font-size:11px; width:auto; }
+    .citation-link { color:var(--accent2); text-decoration:underline; cursor:pointer; }
     .score { color: var(--accent2); }
     .grounded-yes { color: var(--ok); font-weight:600; }
     .grounded-no { color: var(--warn); font-weight:600; }
@@ -165,6 +172,7 @@ const docsEl = $('docs');
 const docSelect = $('docId');
 const sessionSelect = $('sessionId');
 const chatEl = $('chat');
+let lastSources = [];
 
 function setStatus(el, msg, kind) {
   el.textContent = msg || '';
@@ -175,29 +183,64 @@ function escapeHtml(s) {
   return (s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 
+function linkifyCitations(answer, sources) {
+  const byLocation = new Map();
+  (sources || []).forEach((s, i) => {
+    byLocation.set(`${s.page_number ?? '?'}|${s.chunk_index}`, i);
+  });
+  return escapeHtml(answer || '').replace(
+    /\(page\s+(\d+|\?)\s*,\s*chunk\s+(\d+|\?)\)/gi,
+    (match, page, chunk) => {
+      const idx = byLocation.get(`${page}|${chunk}`);
+      if (idx === undefined) return match;
+      return `<a class="citation-link" href="#source-${idx + 1}" title="Jump to cited source">${match}</a>`;
+    }
+  );
+}
+
 function renderSources(sources) {
-  $('sources').innerHTML = (sources || []).map((s, i) => `
-    <div class="source">
+  lastSources = sources || [];
+  if (!lastSources.length) {
+    $('sources').innerHTML = '<div class="muted">No source chunks were retrieved.</div>';
+    return;
+  }
+  $('sources').innerHTML = lastSources.map((s, i) => {
+    const sim = s.similarity === undefined || s.similarity === null ? 'n/a' : Number(s.similarity).toFixed(3);
+    const rr = s.rerank_score === undefined || s.rerank_score === null ? 'n/a' : Number(s.rerank_score).toFixed(3);
+    const hybrid = s.hybrid_score === undefined || s.hybrid_score === null
+      ? ''
+      : `<span class="score">hybrid ${Number(s.hybrid_score).toFixed(3)}</span>`;
+    const reasons = (s.selection_reasons || []).map(r => `<li>${escapeHtml(r)}</li>`).join('');
+    return `
+    <div class="source" id="source-${i + 1}">
       <div class="meta">
-        <span class="pill">#${i+1}</span>
+        <span class="pill">#${i + 1}</span>
         <span>${escapeHtml(s.source || 'document')}</span>
         <span>page ${s.page_number ?? '?'}</span>
         <span>chunk ${s.chunk_index}</span>
-        <span class="score">similarity ${Number(s.similarity).toFixed(3)}</span>
-        <span class="score">rerank ${Number(s.rerank_score).toFixed(3)}</span>
-        ${s.hybrid_score !== undefined && s.hybrid_score !== null ? `<span class="score">hybrid ${Number(s.hybrid_score).toFixed(3)}</span>` : ''}
+        <span class="score">rank ${s.rank ?? i + 1}</span>
+        <span class="score">similarity ${sim}</span>
+        <span class="score">rerank ${rr}</span>
+        ${hybrid}
       </div>
-      <div class="text">${escapeHtml(s.text)}</div>
-    </div>`).join('');
+      <div class="why"><strong>Why this chunk:</strong> ${escapeHtml(s.score_summary || 'Retrieved as candidate evidence.')}</div>
+      ${reasons ? `<ul class="why-list">${reasons}</ul>` : ''}
+      <div class="text collapsed">${escapeHtml(s.text)}</div>
+      <div class="actions">
+        <button class="mini secondary" data-expand="${i}">Show full text</button>
+        <button class="mini secondary" data-copy="${i}">Copy text</button>
+      </div>
+    </div>`;
+  }).join('');
 }
 
 function renderAnswer(data) {
-  $('answer').textContent = data.answer || '';
+  $('answer').innerHTML = linkifyCitations(data.answer, data.sources);
   $('answer').className = 'answer';
   const grounded = data.grounded
     ? '<span class="grounded-yes">Grounded in sources</span>'
     : '<span class="grounded-no">Not found in document</span>';
-  $('answerMeta').innerHTML = `${grounded} <span class="muted">• ${(data.sources || []).length} source chunk(s) • mode ${escapeHtml(data.retrieval_mode || '')}</span>`;
+  $('answerMeta').innerHTML = `${grounded} <span class="muted">• ${(data.sources || []).length} source chunk(s) • mode ${escapeHtml(data.retrieval_mode || '')} • click a citation to jump to its source</span>`;
   renderSources(data.sources || []);
 }
 
@@ -213,6 +256,50 @@ async function renderChatAfterAnswer(data, question) {
     ]);
   }
 }
+
+function fallbackCopy(text) {
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.style.position = 'fixed';
+  ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.select();
+  document.execCommand('copy');
+  ta.remove();
+}
+
+$('sources').addEventListener('click', async (e) => {
+  const expand = e.target.closest('[data-expand]');
+  if (expand) {
+    const card = expand.closest('.source');
+    const textEl = card ? card.querySelector('.text') : null;
+    if (textEl) {
+      const collapsed = textEl.classList.toggle('collapsed');
+      expand.textContent = collapsed ? 'Show full text' : 'Show less';
+    }
+    return;
+  }
+  const copy = e.target.closest('[data-copy]');
+  if (copy) {
+    const idx = Number(copy.dataset.copy);
+    const text = lastSources[idx] ? (lastSources[idx].text || '') : '';
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch (err) {
+      fallbackCopy(text);
+    }
+    setStatus(askStatus, `Copied source #${idx + 1}.`, 'ok');
+  }
+});
+
+$('answer').addEventListener('click', (e) => {
+  const link = e.target.closest('.citation-link');
+  if (!link) return;
+  const target = document.querySelector(link.getAttribute('href'));
+  if (!target) return;
+  target.classList.add('flash');
+  setTimeout(() => target.classList.remove('flash'), 1200);
+});
 
 function parseSSEBlock(block) {
   let event = 'message';

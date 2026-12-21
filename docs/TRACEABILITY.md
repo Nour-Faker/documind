@@ -26,6 +26,7 @@ This repo is intentionally built step by step so you can follow how a simple RAG
 | 13. Chat history sessions | Add per-document chat sessions for follow-up questions | `step/13-chat-history-sessions` | `8f31980` | Done |
 | 14. Persist chat sessions (SQLite) | Persist chat sessions/messages across restarts with local SQLite | `step/14-persist-sessions-streaming` | `5a9e7a2` | Done |
 | 15. Streaming answers (SSE) | Stream answer tokens via `/ask/stream`, render partial answers in the UI, keep final grounded+citations contract | `step/15-streaming-answers` | `ba19ba1` | Done |
+| 16. Better source UX | Expandable/copyable source chunks, clickable citations, and plain-language source selection explanations | `step/16-source-ux` | `594f76a` | Done |
 
 ## What each step means (learning)
 
@@ -97,6 +98,11 @@ This repo is intentionally built step by step so you can follow how a simple RAG
 **Human problem:** local LLM answers feel slow when the UI waits for the full response.
 **RAG/engineering concepts:** shared retrieval/prompt preparation, incremental generation, SSE event protocol, final-answer contract.
 **Key additions:** `/api/v1/ask/stream`, Ollama `stream=True`, Hugging Face `TextIteratorStreamer`, UI token rendering, streaming unit tests.
+
+### Step 16 - Better source UX
+**Human problem:** citations are only useful if a person can inspect and understand them quickly.
+**RAG concepts:** evidence inspection, explainable retrieval, rank/selection signals, citation-to-evidence navigation.
+**Key additions:** `rank` + `selection_reasons[]` + `score_summary` in `SourceChunk`, expandable/copyable source cards, clickable citations, source UX tests.
 
 ## Branch / milestone convention
 

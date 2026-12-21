@@ -35,6 +35,18 @@ class SourceChunk(BaseModel):
     rerank_score: Optional[float] = None
     hybrid_score: Optional[float] = None
     source: Optional[str] = None
+    rank: Optional[int] = Field(
+        None,
+        description="1-based position after reranking (why this chunk appears in this order).",
+    )
+    selection_reasons: List[str] = Field(
+        default_factory=list,
+        description="Plain-language reasons this chunk was selected from the document.",
+    )
+    score_summary: Optional[str] = Field(
+        None,
+        description="Human-readable summary of the retrieval/rerank signals.",
+    )
 
 
 class ChatMessageModel(BaseModel):

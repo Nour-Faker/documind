@@ -13,6 +13,7 @@ It is built to solve a real problem: **document overload**. Instead of reading l
 - **Hybrid retrieval**: combines BM25 keyword search + vector semantic search, then reranks with a cross-encoder.
 - **Chat sessions (follow-ups)**: create a session per document so follow-up questions can use recent chat context for retrieval/prompting.
 - **Streaming answers (SSE)**: watch the answer appear token by token in the UI or through `/api/v1/ask/stream`.
+- **Inspectable citations**: expand/copy source chunks, click citations to jump to evidence, and read why each chunk was selected.
 - **Document ingestion**: PDF/TXT/MD upload. PDFs use native extraction first, then OCR fallback for scanned/image-only pages.
 - **Local/private by default**: runs with local ChromaDB and local models (Ollama by default; Hugging Face optional).
 - **Simple interfaces**: web UI at `/`, Swagger docs at `/docs`, JSON API under `/api/v1`.
@@ -49,6 +50,7 @@ Store in ChromaDB ----------> Rerank top candidates
                                    v
                               Build grounded prompt + call LLM
                               -> answer + citations + grounded flag
+                              -> click citation -> expandable source card
 ```
 
 More detail: `docs/ARCHITECTURE.md` and `docs/LEARNING.md`.
@@ -75,6 +77,7 @@ More detail: `docs/ARCHITECTURE.md` and `docs/LEARNING.md`.
    - `/api/v1/ask` waits for the full answer and returns one JSON response.
    - `/api/v1/ask/stream` forwards tokens as SSE events, then sends the same final JSON.
 6. Return answer + `grounded` + source citations (+ session history when using chat sessions).
+   - Each source includes `rank`, `selection_reasons[]`, and `score_summary` so you can audit why it was retrieved.
 
 ## Tech stack / tools (and why)
 
@@ -98,6 +101,7 @@ More detail: `docs/ARCHITECTURE.md` and `docs/LEARNING.md`.
 | PyTorch (`torch`) | Model runtime | Backend for transformer models/reranker |
 | pytest | Tests | Unit tests for chunking/BM25/hybrid fusion/chat session logic |
 | GitHub Actions | CI | Runs tests on push/PR (`.github/workflows/ci.yml`) |
+| Browser DOM / Clipboard APIs | Source UX | Expand/collapse evidence, copy source text, jump from citation links |
 | Docker / docker-compose | Container run | Reproducible local run + Chroma volume |
 
 ## Project structure
@@ -119,7 +123,7 @@ app/
     reranker.py           # cross-encoder reranker
     chat_store.py         # SQLite-backed chat session store
   static/
-    index.html            # minimal web UI (chat sessions)
+    index.html            # web UI: chat sessions, streaming, inspectable sources
 docs/
   ARCHITECTURE.md         # system design and data flow
   LEARNING.md             # tool-by-tool and RAG learning guide
@@ -237,6 +241,18 @@ Restart the API and **re-index documents** after changing embedding provider/mod
 
 The web UI uses this endpoint by default; uncheck **Stream answer** to call the plain JSON endpoint.
 
+### Source details (inspectable evidence)
+
+Every `sources[]` item includes the original fields plus:
+- `rank`: 1-based position after reranking
+- `selection_reasons[]`: plain-language reasons the chunk was selected
+- `score_summary`: one-line explanation of retrieval/rerank signals
+
+In the web UI:
+- click a citation such as `(page 2, chunk 4)` to jump to its source card
+- use **Show full text** to expand long evidence chunks
+- use **Copy text** to copy the exact retrieved passage
+
 ## Evaluation
 
 Run end-to-end evaluation against a running API:
@@ -287,6 +303,7 @@ This repo is intentionally built as milestones (branches + commits):
 - Step 13: chat sessions for follow-up questions
 - Step 14: persisted chat sessions (SQLite)
 - Step 15: streaming answers (SSE) + incremental UI
+- Step 16: inspectable citations + explainable source selection
 
 See the full log in `docs/TRACEABILITY.md`.
 

@@ -297,19 +297,49 @@ Answer:"""
     return PreparedAsk(prompt=prompt, top_results=top_results, history=history)
 
 
-def _build_source_models(top_results: List[dict]) -> List[SourceChunk]:
-    return [
-        SourceChunk(
-            text=r["text"],
-            chunk_index=r.get("metadata", {}).get("chunk_index", i),
-            page_number=r.get("metadata", {}).get("page_number"),
-            similarity=r.get("similarity"),
-            rerank_score=r.get("rerank_score"),
-            hybrid_score=r.get("hybrid_score"),
-            source=r.get("metadata", {}).get("source", "unknown"),
+def _explain_source(result: dict, rank: int, retrieval_mode: str) -> tuple[List[str], str]:
+    """Turn retrieval/rerank signals into plain-language 'why this chunk' text."""
+    reasons: List[str] = []
+    hybrid_score = result.get("hybrid_score")
+    similarity = result.get("similarity")
+    rerank_score = result.get("rerank_score")
+
+    if retrieval_mode == "hybrid" and hybrid_score is not None:
+        reasons.append("Matched both meaning and exact keywords (hybrid retrieval).")
+    elif similarity is not None:
+        reasons.append("Close in meaning to your question (semantic search).")
+    else:
+        reasons.append("Retrieved as candidate evidence for this question.")
+
+    if rerank_score is not None:
+        reasons.append(f"Reranker placed it #{rank} among the selected chunks.")
+        if rank == 1:
+            reasons.append("It was the strongest evidence for this answer.")
+    elif rank == 1:
+        reasons.append("It was the closest retrieved chunk.")
+
+    return reasons, "; ".join(reasons)
+
+
+def _build_source_models(top_results: List[dict], retrieval_mode: str = "hybrid") -> List[SourceChunk]:
+    models: List[SourceChunk] = []
+    for rank, r in enumerate(top_results, start=1):
+        reasons, summary = _explain_source(r, rank, retrieval_mode)
+        models.append(
+            SourceChunk(
+                text=r["text"],
+                chunk_index=r.get("metadata", {}).get("chunk_index", rank - 1),
+                page_number=r.get("metadata", {}).get("page_number"),
+                similarity=r.get("similarity"),
+                rerank_score=r.get("rerank_score"),
+                hybrid_score=r.get("hybrid_score"),
+                source=r.get("metadata", {}).get("source", "unknown"),
+                rank=rank,
+                selection_reasons=reasons,
+                score_summary=summary,
+            )
         )
-        for i, r in enumerate(top_results)
-    ]
+    return models
 
 
 def _save_turn(request: AskRequest, history: List[dict], answer: str, grounded: bool) -> List[dict]:
@@ -335,7 +365,7 @@ def _stream_events(
     chunk_iterator=None,
 ) -> Iterator[str]:
     """Server-Sent Events stream: meta -> token* -> done (or error)."""
-    source_models = _build_source_models(prepared.top_results)
+    source_models = _build_source_models(prepared.top_results, request.retrieval_mode)
 
     def emit(event: str, payload: dict) -> str:
         return _sse_event(event, {"type": event, **payload})
@@ -408,7 +438,7 @@ def ask_question(request: AskRequest):
 
     return AskResponse(
         answer=answer,
-        sources=_build_source_models(prepared.top_results),
+        sources=_build_source_models(prepared.top_results, request.retrieval_mode),
         doc_id=request.doc_id,
         question=request.question,
         grounded=grounded,

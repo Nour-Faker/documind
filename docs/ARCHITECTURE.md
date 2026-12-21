@@ -90,7 +90,7 @@ It is intentionally local-first and explicit (no black-box RAG framework orchest
 | Reranker | `app/services/reranker.py` | Cross-encoder reranks candidate chunks by (question, chunk) relevance. |
 | Chat store | `app/services/chat_store.py` | SQLite-backed per-document chat sessions/messages for follow-up context. |
 | Schemas | `app/models.py` | Pydantic request/response contracts and API validation. |
-| Web UI | `app/static/index.html` | Minimal static UI for upload/list/ask/delete + chat sessions. |
+| Web UI | `app/static/index.html` | Static UI for upload/list/ask/delete, chat sessions, streaming answers, and expandable/copyable source evidence. |
 | Evaluation | `eval/run_eval.py`, `eval/gold_clinic.json`, `eval/make_dashboard.py` | Runs API-level eval cases, saves reports/history, generates markdown dashboard. |
 | Tests/CI | `tests/*`, `.github/workflows/ci.yml` | Unit tests for core retrieval/chunking/chat logic; CI runs pytest on push/PR. |
 
@@ -161,6 +161,7 @@ Endpoints: `POST /api/v1/ask` (JSON) and `POST /api/v1/ask/stream` (SSE)
 9. **Return response**
    - `/ask`: `answer`, `grounded` (heuristic refusal-marker check), `sources` (text/page/chunk/similarity/rerank/hybrid), `retrieval_mode`, `session_id`, `chat_history`.
    - `/ask/stream`: `meta` -> `token`* -> `done` (same final response) or `error`.
+   - Each source also carries `rank`, `selection_reasons[]`, and a plain-language `score_summary`.
 
 ## 6. Data model
 
@@ -177,7 +178,7 @@ Endpoints: `POST /api/v1/ask` (JSON) and `POST /api/v1/ask/stream` (SSE)
 
 ### API schemas (Pydantic)
 - `AskRequest`: question + retrieval/generation options + optional `session_id`.
-- `SourceChunk`: evidence returned to the user.
+- `SourceChunk`: evidence returned to the user (text, page/chunk, raw scores, rank, selection reasons, score summary).
 - `AskResponse`: answer + `grounded` + sources + optional session history.
 - SSE events: `meta` (ids/source_count), `token` (`text`), `done` (`AskResponse`), `error` (`detail`).
 - `CreateSessionRequest`, `ChatSessionModel`, `ChatSessionDetail`, `SessionListResponse`.
@@ -187,6 +188,7 @@ Endpoints: `POST /api/v1/ask` (JSON) and `POST /api/v1/ask/stream` (SSE)
 
 - **Grounding over fluency**: prompt forbids outside knowledge and returns `grounded=false` when context is insufficient.
 - **Citations are first-class**: page/chunk/scores are returned so answers can be audited.
+- **Explainable retrieval**: raw scores are useful for debugging, but `selection_reasons[]` and `score_summary` make source choice understandable to humans.
 - **Hybrid retrieval**: vectors handle paraphrases; BM25 handles exact terms/numbers/names.
 - **Two-stage ranking**: cheap vector/BM25 candidate retrieval + more accurate cross-encoder reranking.
 - **Session-aware follow-ups**: chat history is used for follow-up understanding, but document chunks remain the evidence.
