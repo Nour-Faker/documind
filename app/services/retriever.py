@@ -4,14 +4,21 @@ import sqlite3
 from datetime import datetime, timezone
 from typing import Dict, List
 
-import chromadb
-
 from app.services.embedder import embed_query, embed_texts
 
 CHROMA_PATH = os.getenv("CHROMA_PATH", "./chroma_db")
 COLLECTION_PREFIX = "doc_"
 
-chroma_client = chromadb.PersistentClient(path=CHROMA_PATH)
+_chroma_client = None
+
+
+def _get_chroma_client():
+    global _chroma_client
+    if _chroma_client is None:
+        import chromadb  # lazy import for lightweight test/CI environments
+
+        _chroma_client = chromadb.PersistentClient(path=CHROMA_PATH)
+    return _chroma_client
 
 
 def _collection_name(doc_id: str) -> str:
@@ -22,7 +29,7 @@ def _collection_name(doc_id: str) -> str:
 
 
 def get_or_create_collection(doc_id: str):
-    return chroma_client.get_or_create_collection(
+    return _get_chroma_client().get_or_create_collection(
         name=_collection_name(doc_id),
         metadata={"hnsw:space": "cosine"},
     )
@@ -32,12 +39,12 @@ def get_collection(doc_id: str):
     """Return an existing collection. Supports both new (doc_<id>) and legacy (<id>) names."""
     # New naming
     try:
-        return chroma_client.get_collection(name=_collection_name(doc_id))
+        return _get_chroma_client().get_collection(name=_collection_name(doc_id))
     except Exception:
         pass
     # Legacy naming (raw uuid as collection name)
     legacy = "".join(c for c in doc_id if c.isalnum() or c in ("-", "_"))[:63]
-    return chroma_client.get_collection(name=legacy)
+    return _get_chroma_client().get_collection(name=legacy)
 
 
 def store_chunks(doc_id: str, chunks: List[Dict], source_filename: str = "") -> int:
@@ -219,7 +226,7 @@ def _doc_id_from_collection_name(name: str) -> str:
 def _list_collection_names() -> List[str]:
     """List collection names, with a SQLite fallback for legacy/broken config entries."""
     try:
-        cols = chroma_client.list_collections()
+        cols = _get_chroma_client().list_collections()
         names: List[str] = []
         for c in cols:
             names.append(c.name if hasattr(c, "name") else str(c))
@@ -246,7 +253,7 @@ def list_documents() -> List[Dict]:
     docs: Dict[str, Dict] = {}
     for name in _list_collection_names():
         try:
-            collection = chroma_client.get_collection(name=name)
+            collection = _get_chroma_client().get_collection(name=name)
             count = collection.count()
             meta = collection.get(limit=1, include=["metadatas"])
             metadatas = (meta.get("metadatas") or [])
@@ -272,8 +279,8 @@ def delete_collection(doc_id: str) -> bool:
     # Try new name then legacy name.
     for name in (_collection_name(doc_id), "".join(c for c in doc_id if c.isalnum() or c in ("-", "_"))[:63]):
         try:
-            chroma_client.get_collection(name=name)
-            chroma_client.delete_collection(name=name)
+            _get_chroma_client().get_collection(name=name)
+            _get_chroma_client().delete_collection(name=name)
             print(f"[delete] doc_id={doc_id} collection={name}")
             return True
         except Exception:
