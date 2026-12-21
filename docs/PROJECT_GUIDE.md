@@ -177,6 +177,19 @@ Make sure Ollama is running on the host and models are pulled.
 
 ---
 
+## 7.1) Switch to Hugging Face (optional)
+
+Set in .env:
+
+`env
+LLM_PROVIDER=huggingface
+EMBED_PROVIDER=huggingface
+HF_EMBED_MODEL=sentence-transformers/all-MiniLM-L6-v2
+HF_CHAT_MODEL=Qwen/Qwen2.5-0.5B-Instruct
+`
+
+Then restart the API and re-upload/re-index your documents.
+
 ## 8) How to verify it works
 
 Quick checks:
@@ -247,6 +260,8 @@ Note: this smoke check does not call Ollama generation; asking a question requir
 ## 11) One-sentence mental model
 
 > RAG = *search the right document chunks first, then ask the LLM to explain only what those chunks support.*
+
+
 
 
 
