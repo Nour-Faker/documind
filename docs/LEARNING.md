@@ -116,7 +116,7 @@ Why this matters: RAG quality starts at ingestion. Bad extraction = bad retrieva
 
 ## `app/services/chunker.py` (chunking)
 - Splits page sections using recursive separators (`\n\n`, `\n`, sentences, spaces...).
-- Default chunking: `chunk_size=1000`, `chunk_overlap=200` (as used by upload flow).
+- Default chunking: `chunk_size=500`, `chunk_overlap=80` (function defaults in code).
 - Skips very small chunks (< 50 chars).
 - Attaches metadata: `page_number`, `chunk_index`.
 
@@ -228,3 +228,4 @@ This is a lightweight sanity eval, useful for regression checks and learning.
 - Better eval metrics (faithfulness/relevance scoring, more cases)
 - Auth + multi-user document isolation
 - Metadata DB for documents/users
+

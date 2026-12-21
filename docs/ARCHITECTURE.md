@@ -1,4 +1,4 @@
-# Architecture
+﻿# Architecture
 
 This document explains how DocuMind is structured, how data flows through it, and the main design decisions.
 
@@ -110,7 +110,7 @@ Endpoint: `POST /api/v1/upload`
    - Emits page markers: `[[PAGE N]] ...`.
 4. **Chunking** (`services/chunker.py`)
    - `RecursiveCharacterTextSplitter` splits on paragraph/line/sentence/word boundaries.
-   - Default: `chunk_size=1000`, `chunk_overlap=200`.
+   - Default: `chunk_size=500`, `chunk_overlap=80` (configurable in code).
    - Each chunk carries metadata: `chunk_index`, `page_number`, `text`.
 5. **Embedding** (`services/embedder.py`)
    - Embeds every chunk.
@@ -218,3 +218,4 @@ See `.env.example`.
 - Eval is lightweight (sanity checks), not a full benchmark suite.
 - Small local models may produce weaker answers even when retrieval is correct.
 - Document metadata is inferred from Chroma metadata (no separate metadata DB).
+
