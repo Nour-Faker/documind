@@ -21,6 +21,10 @@ class AskRequest(BaseModel):
         description="Retrieval strategy: 'hybrid' (BM25 + vector, default) or 'vector' (semantic only).",
         pattern="^(hybrid|vector)$",
     )
+    session_id: Optional[str] = Field(
+        None,
+        description="Optional chat session ID for follow-up questions. Create one via POST /api/v1/sessions.",
+    )
 
 
 class SourceChunk(BaseModel):
@@ -33,6 +37,40 @@ class SourceChunk(BaseModel):
     source: Optional[str] = None
 
 
+class ChatMessageModel(BaseModel):
+    role: str
+    content: str
+    created_at: str
+    grounded: Optional[bool] = None
+
+
+class ChatSessionModel(BaseModel):
+    session_id: str
+    doc_id: str
+    title: str
+    created_at: str
+    updated_at: str
+    message_count: int = 0
+
+
+class ChatSessionDetail(BaseModel):
+    session_id: str
+    doc_id: str
+    title: str
+    created_at: str
+    updated_at: str
+    messages: List[ChatMessageModel] = Field(default_factory=list)
+
+
+class CreateSessionRequest(BaseModel):
+    doc_id: str = Field(..., description="Document ID this chat session belongs to")
+    title: Optional[str] = Field(None, description="Optional session title")
+
+
+class SessionListResponse(BaseModel):
+    sessions: List[ChatSessionModel]
+
+
 class AskResponse(BaseModel):
     answer: str
     sources: List[SourceChunk]
@@ -43,6 +81,8 @@ class AskResponse(BaseModel):
         description="False when the answer could not be supported by the retrieved document context.",
     )
     retrieval_mode: str = "hybrid"
+    session_id: Optional[str] = None
+    chat_history: List[ChatMessageModel] = Field(default_factory=list)
 
 
 class UploadResponse(BaseModel):

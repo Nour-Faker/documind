@@ -35,17 +35,20 @@ Code path:
 ## B) Query pipeline (when a question is asked)
 
 ```text
-Question
+Question (+ optional session history)
+  -> build follow-up-aware retrieval query
   -> embed question
   -> retrieve candidates (vector or hybrid BM25+vector)
   -> rerank candidates (cross-encoder)
-  -> build grounded prompt (context + rules)
+  -> build grounded prompt (context + rules + recent chat)
   -> LLM generates answer
-  -> return answer + grounded flag + citations
+  -> save turn to session (optional)
+  -> return answer + grounded flag + citations (+ session history)
 ```
 
 Code path:
 - `app/routers/ask.py` orchestrates the flow.
+- `app/services/chat_store.py` loads/saves recent chat turns (optional).
 - `app/services/embedder.py` embeds the question.
 - `app/services/retriever.py` retrieves candidates from Chroma (+ BM25 fusion).
 - `app/services/bm25.py` scores keyword relevance.
@@ -64,7 +67,8 @@ Code path:
 8. `app/routers/ask.py` - grounded prompting and answer generation
 9. `app/models.py` - API contract (what clients send/receive)
 10. `app/main.py` - app wiring, UI, health/debug
-11. `eval/run_eval.py` - how quality is measured
+11. `app/routers/sessions.py` + `app/services/chat_store.py` - follow-up chat sessions
+12. `eval/run_eval.py` - how quality is measured
 
 ## 4. Tools/libraries (what each one does)
 
@@ -168,11 +172,25 @@ Why this matters: "nearest vector" is not always the best answer evidence.
 
 Why this matters: this is the safety/trust layer that turns retrieval into a useful assistant.
 
+## 5.1 Chat sessions (follow-up questions)
+
+`app/services/chat_store.py` stores in-memory chat sessions per document. `app/routers/sessions.py` exposes CRUD endpoints, and `app/routers/ask.py` can use  `session_id` to:
+- load recent messages
+- build a follow-up-aware retrieval query (helps with "what about Saturday?")
+- include recent chat history in the prompt (for understanding only, not as evidence)
+- save the new user/assistant turn
+
+This is a practical RAG lesson: retrieval should stay grounded in document evidence, but the system still needs conversation context.
+
 ## 6. API contract (what the frontend/clients use)
 
 Main endpoints:
 - `POST /api/v1/upload` -> index a document, returns `doc_id`
-- `POST /api/v1/ask` -> grounded answer + citations
+- `POST /api/v1/ask` -> grounded answer + citations (optional `session_id`)
+- `POST /api/v1/sessions` -> create chat session
+- `GET /api/v1/sessions?doc_id=...` -> list chat sessions
+- `GET /api/v1/sessions/{session_id}` -> get session details/messages
+- `DELETE /api/v1/sessions/{session_id}` -> delete chat session
 - `GET /api/v1/documents` -> list indexed docs
 - `DELETE /api/v1/documents/{doc_id}` -> delete indexed doc
 - `GET /health` -> config/provider status
@@ -184,11 +202,14 @@ Important request fields (`AskRequest`):
 - `retrieval_mode` = `hybrid` or `vector`
 - `answer_style` = `clear`, `simple`, `detailed`
 - `language` (optional)
+- `session_id` (optional, for follow-up chat context)
 
 Important response fields (`AskResponse`):
 - `answer`
 - `grounded`
 - `sources[]` (text, page, chunk, similarity, rerank_score, hybrid_score)
+- `session_id` (optional)
+- `chat_history[]` (when using sessions)
 
 ## 7. Evaluation logic (how we check quality)
 
@@ -228,4 +249,5 @@ This is a lightweight sanity eval, useful for regression checks and learning.
 - Better eval metrics (faithfulness/relevance scoring, more cases)
 - Auth + multi-user document isolation
 - Metadata DB for documents/users
+
 

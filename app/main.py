@@ -5,19 +5,21 @@ from fastapi import FastAPI
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from app.routers import ask, upload
+from app.routers import ask, sessions, upload
 
 app = FastAPI(
     title="DocuMind RAG API",
     description=(
         "Upload documents (PDF/TXT/MD), ask questions, and get grounded answers "
-        "with cited source chunks. Runs locally with Ollama or Hugging Face models."
+        "with cited source chunks. Supports chat sessions for follow-up questions. "
+        "Runs locally with Ollama or Hugging Face models."
     ),
-    version="1.2.0",
+    version="1.3.0",
 )
 
 app.include_router(upload.router, prefix="/api/v1", tags=["documents"])
 app.include_router(ask.router, prefix="/api/v1", tags=["ask"])
+app.include_router(sessions.router, prefix="/api/v1", tags=["sessions"])
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 if STATIC_DIR.exists():

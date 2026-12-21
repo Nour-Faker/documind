@@ -11,6 +11,7 @@ It is built to solve a real problem: **document overload**. Instead of reading l
 - **Grounded Q&A**: answers are generated from retrieved document context only; if missing, the API returns a "not found" style answer and `grounded=false`.
 - **Citations for verification**: each answer returns source chunks with page/chunk/similarity/rerank/hybrid scores.
 - **Hybrid retrieval**: combines BM25 keyword search + vector semantic search, then reranks with a cross-encoder.
+- **Chat sessions (follow-ups)**: create a session per document so follow-up questions can use recent chat context for retrieval/prompting.
 - **Document ingestion**: PDF/TXT/MD upload. PDFs use native extraction first, then OCR fallback for scanned/image-only pages.
 - **Local/private by default**: runs with local ChromaDB and local models (Ollama by default; Hugging Face optional).
 - **Simple interfaces**: web UI at `/`, Swagger docs at `/docs`, JSON API under `/api/v1`.
@@ -23,26 +24,30 @@ User/UI (/ or /docs)
    |
    v
 FastAPI (app/main.py)
-   |-------------------------------|
-   v                               v
-POST /api/v1/upload           POST /api/v1/ask
-(upload.py)                   (ask.py)
+   |-------------------------------|-------------------------------|
+   v                               v                               v
+POST /api/v1/upload           POST /api/v1/ask              /api/v1/sessions
+(upload.py)                   (ask.py)                      (sessions.py)
+   |                               |                               |
+   v                               v                               v
+Extract text                  Load session history           In-memory chat store
+(pdf.py / txt-md decode)      (chat_store.py, optional)      (chat_store.py)
    |                               |
    v                               v
-Extract text                  Embed question
-(pdf.py / txt-md decode)      (embedder.py)
+Chunk + page metadata         Embed question (+ follow-up context)
+(chunker.py)                  (embedder.py)
    |                               |
    v                               v
-Chunk + page metadata         Retrieve candidates
-(chunker.py)                  (retriever.py: vector + BM25 hybrid)
+Embed chunks                  Retrieve candidates
+(embedder.py)                 (retriever.py: vector + BM25 hybrid)
    |                               |
    v                               v
-Embed chunks                  Rerank top candidates
-(embedder.py)                 (reranker.py cross-encoder)
-   |                               |
-   v                               v
-Store in ChromaDB ----------> Build grounded prompt + call LLM
-(retriever.py)                -> answer + citations + grounded flag
+Store in ChromaDB ----------> Rerank top candidates
+(retriever.py)                (reranker.py cross-encoder)
+                                   |
+                                   v
+                              Build grounded prompt + call LLM
+                              -> answer + citations + grounded flag
 ```
 
 More detail: `docs/ARCHITECTURE.md` and `docs/LEARNING.md`.
@@ -59,14 +64,14 @@ More detail: `docs/ARCHITECTURE.md` and `docs/LEARNING.md`.
 5. Store chunks + vectors + metadata in a Chroma collection for that document.
 
 ### Query (ask)
-1. Embed the user question.
+1. Embed the user question (and include recent follow-up context when a `session_id` is used).
 2. Retrieve candidates from the document collection.
    - `vector` mode: semantic similarity only.
    - `hybrid` mode (default): fuse vector similarity + BM25 keyword score.
 3. Rerank candidates with a cross-encoder (`question, chunk` pair scoring).
 4. Build a strict prompt: "use only this context; cite sources; say not found if missing".
 5. Generate answer with configured LLM provider.
-6. Return answer + `grounded` + source citations.
+6. Return answer + `grounded` + source citations (+ session history when using chat sessions).
 
 ## Tech stack / tools (and why)
 
@@ -86,7 +91,7 @@ More detail: `docs/ARCHITECTURE.md` and `docs/LEARNING.md`.
 | BM25 (custom `app/services/bm25.py`) | Keyword retrieval | Exact-term matching (names/numbers/IDs) |
 | sentence-transformers CrossEncoder | Reranking | Better relevance scoring than vector similarity alone |
 | PyTorch (`torch`) | Model runtime | Backend for transformer models/reranker |
-| pytest | Tests | Unit tests for chunking/BM25/hybrid fusion logic |
+| pytest | Tests | Unit tests for chunking/BM25/hybrid fusion/chat session logic |
 | GitHub Actions | CI | Runs tests on push/PR (`.github/workflows/ci.yml`) |
 | Docker / docker-compose | Container run | Reproducible local run + Chroma volume |
 
@@ -98,7 +103,8 @@ app/
   models.py               # Pydantic schemas
   routers/
     upload.py             # upload/list/delete documents
-    ask.py                # grounded Q&A endpoint
+    ask.py                # grounded Q&A endpoint (session-aware)
+    sessions.py           # chat session CRUD endpoints
   services/
     pdf.py                # PDF extraction + OCR fallback
     chunker.py            # page-aware chunking
@@ -106,8 +112,9 @@ app/
     retriever.py          # Chroma storage + vector/BM25/hybrid retrieval
     bm25.py               # BM25 keyword scorer
     reranker.py           # cross-encoder reranker
+    chat_store.py         # in-memory chat session store
   static/
-    index.html            # minimal web UI
+    index.html            # minimal web UI (chat sessions)
 docs/
   ARCHITECTURE.md         # system design and data flow
   LEARNING.md             # tool-by-tool and RAG learning guide
@@ -149,9 +156,9 @@ uvicorn app.main:app --reload
 ```
 
 Open:
-- UI: http://localhost:8000/
-- API docs: http://localhost:8000/docs
-- Health: http://localhost:8000/health
+- UI: `http://localhost:8000/`
+- API docs: `http://localhost:8000/docs`
+- Health: `http://localhost:8000/health`
 
 ## Configuration
 
@@ -184,9 +191,13 @@ Restart the API and **re-index documents** after changing embedding provider/mod
 ## API endpoints
 
 - `POST /api/v1/upload` - upload and index a PDF/TXT/MD file
-- `POST /api/v1/ask` - ask a grounded question about one indexed document
+- `POST /api/v1/ask` - ask a grounded question about one indexed document (optionally with `session_id`)
 - `GET /api/v1/documents` - list indexed documents
 - `DELETE /api/v1/documents/{doc_id}` - delete an indexed document
+- `POST /api/v1/sessions` - create a chat session for a document
+- `GET /api/v1/sessions?doc_id=...` - list chat sessions (optionally filter by document)
+- `GET /api/v1/sessions/{session_id}` - get session details/messages
+- `DELETE /api/v1/sessions/{session_id}` - delete a chat session
 - `GET /health` - config/health info
 - `GET /debug/{doc_id}` - dev helper to inspect stored chunks
 
@@ -195,10 +206,11 @@ Restart the API and **re-index documents** after changing embedding provider/mod
 ```json
 {
   "doc_id": "<doc_id>",
-  "question": "What are the clinic hours?",
+  "question": "What about Saturdays?",
   "top_k": 5,
   "retrieval_mode": "hybrid",
-  "answer_style": "clear"
+  "answer_style": "clear",
+  "session_id": "<session_id>"
 }
 ```
 
@@ -252,6 +264,8 @@ This repo is intentionally built as milestones (branches + commits):
 - Step 8: evaluation set + runner
 - Step 9: eval compare + TXT/MD support + branding
 - Step 11: eval history + dashboard
+- Step 12: full documentation/architecture/learning guide
+- Step 13: chat sessions for follow-up questions
 
 See the full log in `docs/TRACEABILITY.md`.
 
@@ -259,6 +273,7 @@ See the full log in `docs/TRACEABILITY.md`.
 
 - OCR quality depends on scan quality.
 - Small local models (e.g. `tinyllama`) can give weak wording even when retrieval is correct.
+- Chat sessions are in-memory (reset when the server restarts) and not user-isolated.
 - No authentication/multi-user isolation yet.
 - No streaming responses yet.
 - Evaluation is a small sanity set, not a full benchmark.

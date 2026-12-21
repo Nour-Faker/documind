@@ -66,13 +66,19 @@ Open:
 
 ## 4) How to use the API
 
+### Chat sessions (follow-up questions)
+- `POST /api/v1/sessions` with `{ "doc_id": "...", "title": "optional" }`
+- Use returned `session_id` in `/api/v1/ask` to keep follow-up context.
+- `GET /api/v1/sessions?doc_id=...` lists sessions; `GET /api/v1/sessions/{id}` returns messages.
+
+
 ### Upload a document
 `POST /api/v1/upload` (multipart form field: `file`)
 
 Returns a `doc_id` used for questions.
 
 ### Ask a question
-`POST /api/v1/ask`
+`POST /api/v1/ask` (supports optional `session_id`)
 
 Example:
 
@@ -111,7 +117,7 @@ Options:
 3. `app/services/bm25.py` provides keyword scoring for hybrid mode.
 4. `app/services/reranker.py` reranks candidates with a cross-encoder.
 5. `app/routers/ask.py` builds a grounded prompt and calls the configured LLM.
-6. Response includes answer + citations + `grounded`.
+6. Response includes answer + citations + `grounded` (+ session history when `session_id` is used).
 
 ## 6) Configuration (important)
 
@@ -167,3 +173,4 @@ GitHub Actions runs the same tests on push/PR (`.github/workflows/ci.yml`).
 - Tool-by-tool explanation: `docs/LEARNING.md`
 - Milestone history: `docs/TRACEABILITY.md`
 - Eval usage: `eval/README.md`
+

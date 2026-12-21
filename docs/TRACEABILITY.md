@@ -23,6 +23,7 @@ This repo is intentionally built step by step so you can follow how a simple RAG
 | 9. Eval compare + branding + TXT/MD | Compare hybrid vs vector, improve branding, support TXT/MD ingestion | `step/09-eval-compare-and-branding` | `3b95521` | Done |
 | 11. Eval dashboard/history | Save eval run history and generate a markdown dashboard for comparisons | `step/11-eval-dashboard-history` | `6dfe88f` | Done |
 | 12. Documentation architecture guide | Document full architecture, tools, logic, and learning path | `step/12-documentation-architecture-guide` | `55d8fae` | Done |
+| 13. Chat history sessions | Add per-document chat sessions for follow-up questions | `step/13-chat-history-sessions` | `8f31980` | Done |
 
 ## What each step means (learning)
 
@@ -79,6 +80,11 @@ This repo is intentionally built step by step so you can follow how a simple RAG
 **Human problem:** the project needs to be understandable by humans (and future you), not just runnable.
 **Learning concepts:** architecture, data flow, tool choices, RAG logic, debugging mental model.
 **Key additions:** `docs/ARCHITECTURE.md`, `docs/LEARNING.md`, refreshed README/project guide.
+
+### Step 13 - Chat history sessions
+**Human problem:** real users ask follow-up questions ("what about Saturday?", "and the price?").
+**RAG concepts:** conversational context, follow-up-aware retrieval query, session state.
+**Key additions:** `app/services/chat_store.py`, `app/routers/sessions.py`, session-aware `/ask`, chat UI.
 
 ## Branch / milestone convention
 
