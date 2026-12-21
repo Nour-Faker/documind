@@ -3,6 +3,7 @@ import json
 import mimetypes
 import sys
 import urllib.request
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Dict, List
 from uuid import uuid4
@@ -116,6 +117,38 @@ def run_mode(base_url: str, doc_id: str, cases: List[Dict], mode: str) -> Dict:
     }
 
 
+def _append_history(history_path: Path, summary: Dict) -> None:
+    history_path.parent.mkdir(parents=True, exist_ok=True)
+    rows = []
+    if history_path.exists():
+        try:
+            rows = json.loads(history_path.read_text(encoding="utf-8"))
+            if not isinstance(rows, list):
+                rows = []
+        except Exception:
+            rows = []
+
+    ts = summary.get("timestamp")
+    base_row = {
+        "timestamp": ts,
+        "base_url": summary.get("base_url"),
+        "doc_id": summary.get("doc_id"),
+        "gold": summary.get("gold"),
+        "compare": summary.get("compare"),
+    }
+    for run in summary.get("runs", []):
+        rows.append({
+            **base_row,
+            "retrieval_mode": run.get("retrieval_mode"),
+            "total": run.get("total"),
+            "passed": run.get("passed"),
+            "failed": run.get("failed"),
+            "pass_rate": run.get("pass_rate"),
+        })
+
+    history_path.write_text(json.dumps(rows, indent=2, ensure_ascii=False), encoding="utf-8")
+
+
 def main():
     parser = argparse.ArgumentParser(description="Run a small RAG evaluation against the running API.")
     parser.add_argument("--base-url", default="http://localhost:8000", help="Base URL of the running API")
@@ -125,6 +158,7 @@ def main():
     parser.add_argument("--out", default="eval/reports/latest-report.json", help="Where to write JSON report")
     parser.add_argument("--retrieval-mode", default="hybrid", choices=["hybrid", "vector"], help="Retrieval mode")
     parser.add_argument("--compare", action="store_true", help="Run both hybrid and vector and compare")
+    parser.add_argument("--history", default="eval/reports/history.json", help="Append run summary to this history file")
     args = parser.parse_args()
 
     base_url = args.base_url.rstrip("/")
@@ -149,8 +183,10 @@ def main():
     runs = [run_mode(base_url, doc_id, cases, mode) for mode in modes]
 
     summary = {
+        "timestamp": datetime.now(timezone.utc).isoformat(),
         "base_url": base_url,
         "doc_id": doc_id,
+        "gold": str(gold_path),
         "upload": upload_info,
         "compare": args.compare,
         "runs": runs,
@@ -164,6 +200,9 @@ def main():
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8")
 
+    history_path = Path(args.history)
+    _append_history(history_path, summary)
+
     print(json.dumps({k: v for k, v in summary.items() if k not in ("results", "runs")}, indent=2))
     for run in runs:
         print(f"\nMode: {run['retrieval_mode']}  pass_rate={run['pass_rate']}% ({run['passed']}/{run['total']})")
@@ -173,6 +212,7 @@ def main():
             if not r.get("passed"):
                 print(f"  answer: {r.get('answer_preview','')}")
     print(f"\nReport written to {out_path}")
+    print(f"History updated: {history_path}")
 
     # exit success only if all selected runs pass
     all_ok = all(run["failed"] == 0 for run in runs)

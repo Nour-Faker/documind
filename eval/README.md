@@ -16,7 +16,10 @@ This is a lightweight sanity evaluation (not a full benchmark).
 - `gold_clinic.json` — gold questions/expectations
 - `sample-clinic-guide.pdf` — sample document used for the eval
 - `run_eval.py` — runs eval against a running API
-- `reports/latest-report.json` — output report
+- `make_dashboard.py` — builds a Markdown dashboard from history
+- `reports/latest-report.json` — latest run report
+- `reports/history.json` — run history (appended per run)
+- `reports/dashboard.md` — generated dashboard
 
 ## Run
 
@@ -31,15 +34,18 @@ This is a lightweight sanity evaluation (not a full benchmark).
 
 Optional:
 ```powershell
+# Compare hybrid vs vector (recommended)
+.\venv\Scripts\python.exe eval\run_eval.py --compare
+
 # Use an already indexed document
 .\venv\Scripts\python.exe eval\run_eval.py --doc-id <DOC_ID>
 
-# Custom API URL / output
-.\venv\Scripts\python.exe eval\run_eval.py --base-url http://localhost:8000 --out eval/reports/latest-report.json
+# Generate dashboard
+.\venv\Scripts\python.exe eval\make_dashboard.py
 ```
 
 ## Notes
 
 - This eval calls the real `/ask` endpoint (LLM generation included), so results depend on the selected model/provider.
 - If your model is weak (e.g. tinyllama), keyword checks may fail even when retrieval is correct.
-- Use this to compare changes (before/after hybrid retrieval, prompt changes, model changes).
+- Use compare mode to measure whether `hybrid` retrieval is better than `vector` for your cases.
