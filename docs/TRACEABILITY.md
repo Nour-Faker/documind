@@ -23,7 +23,7 @@ This repo is intentionally built step by step so you can follow how a simple RAG
 | 9. Eval compare + branding + TXT/MD | Compare hybrid vs vector, improve branding, support TXT/MD ingestion | `step/09-eval-compare-and-branding` | `3b95521` | Done |
 | 11. Eval dashboard/history | Save eval run history and generate a markdown dashboard for comparisons | `step/11-eval-dashboard-history` | `6dfe88f` | Done |
 | 12. Documentation architecture guide | Document full architecture, tools, logic, and learning path | `step/12-documentation-architecture-guide` | `55d8fae` | Done |
-| 13. Chat history sessions | Add per-document chat sessions for follow-up questions | `step/13-chat-history-sessions` | _pending_ | In progress |
+| 13. Chat history sessions | Add per-document chat sessions for follow-up questions | `step/13-chat-history-sessions` | `8f31980` | Done |
 
 ## What each step means (learning)
 
@@ -104,3 +104,4 @@ git log --oneline --decorate --graph --all
 # jump to a milestone
 git checkout step/03-grounded-rag-ui
 ```
+
