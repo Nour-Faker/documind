@@ -1,0 +1,161 @@
+﻿import argparse
+import json
+import mimetypes
+import os
+import sys
+import urllib.request
+from pathlib import Path
+from typing import Dict, List, Tuple
+from uuid import uuid4
+
+
+def _post_json(url: str, payload: Dict) -> Dict:
+    data = json.dumps(payload).encode("utf-8")
+    req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=300) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def _upload_pdf(url: str, pdf_path: Path) -> Dict:
+    boundary = f"----rag-eval-{uuid4().hex}"
+    filename = pdf_path.name
+    pdf_bytes = pdf_path.read_bytes()
+    content_type = mimetypes.guess_type(filename)[0] or "application/pdf"
+
+    body = []
+    body.append(f"--{boundary}\r\n".encode())
+    body.append(
+        f'Content-Disposition: form-data; name="file"; filename="{filename}"\r\n'.encode()
+    )
+    body.append(f"Content-Type: {content_type}\r\n\r\n".encode())
+    body.append(pdf_bytes)
+    body.append(b"\r\n")
+    body.append(f"--{boundary}--\r\n".encode())
+    payload = b"".join(body)
+
+    req = urllib.request.Request(
+        url,
+        data=payload,
+        headers={"Content-Type": f"multipart/form-data; boundary={boundary}"},
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=300) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def _contains_any_keyword(text: str, keywords: List[str]) -> bool:
+    t = (text or "").lower()
+    return any(k.lower() in t for k in keywords)
+
+
+def evaluate_case(base_url: str, doc_id: str, case: Dict) -> Dict:
+    payload = {
+        "doc_id": doc_id,
+        "question": case["question"],
+        "top_k": case.get("top_k", 5),
+        "retrieval_mode": case.get("retrieval_mode", "hybrid"),
+        "answer_style": "clear",
+    }
+    try:
+        resp = _post_json(f"{base_url}/api/v1/ask", payload)
+    except Exception as e:
+        return {
+            "id": case.get("id"),
+            "question": case.get("question"),
+            "error": str(e),
+            "passed": False,
+        }
+
+    answer = resp.get("answer", "")
+    grounded = bool(resp.get("grounded"))
+    sources = resp.get("sources", []) or []
+    pages = [s.get("page_number") for s in sources if s.get("page_number") is not None]
+
+    expected_grounded = bool(case.get("expected_grounded"))
+    expected_pages = case.get("expected_pages", []) or []
+    expected_keywords = case.get("expected_answer_keywords", []) or []
+
+    grounded_ok = grounded == expected_grounded
+    page_ok = True
+    if expected_pages:
+        page_ok = any(p in pages for p in expected_pages)
+    keyword_ok = True
+    if expected_keywords:
+        keyword_ok = _contains_any_keyword(answer, expected_keywords)
+
+    passed = grounded_ok and page_ok and keyword_ok
+
+    return {
+        "id": case.get("id"),
+        "question": case.get("question"),
+        "passed": passed,
+        "grounded": grounded,
+        "expected_grounded": expected_grounded,
+        "grounded_ok": grounded_ok,
+        "pages": pages,
+        "expected_pages": expected_pages,
+        "page_ok": page_ok,
+        "keyword_ok": keyword_ok,
+        "answer_preview": answer[:220],
+        "source_count": len(sources),
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Run a small RAG evaluation against the running API.")
+    parser.add_argument("--base-url", default="http://localhost:8000", help="Base URL of the running API")
+    parser.add_argument("--gold", default="eval/gold_clinic.json", help="Path to gold JSON file")
+    parser.add_argument("--pdf", default="eval/sample-clinic-guide.pdf", help="PDF to upload before evaluation")
+    parser.add_argument("--doc-id", default=None, help="Use existing doc_id instead of uploading PDF")
+    parser.add_argument("--out", default="eval/reports/latest-report.json", help="Where to write JSON report")
+    args = parser.parse_args()
+
+    base_url = args.base_url.rstrip("/")
+    gold_path = Path(args.gold)
+    cases = json.loads(gold_path.read_text(encoding="utf-8"))
+
+    doc_id = args.doc_id
+    upload_info = None
+    if not doc_id:
+        pdf_path = Path(args.pdf)
+        if not pdf_path.exists():
+            print(f"ERROR: PDF not found: {pdf_path}", file=sys.stderr)
+            sys.exit(2)
+        upload_info = _upload_pdf(f"{base_url}/api/v1/upload", pdf_path)
+        doc_id = upload_info.get("doc_id")
+        if not doc_id:
+            print(f"ERROR: upload did not return doc_id: {upload_info}", file=sys.stderr)
+            sys.exit(2)
+        print(f"Uploaded {pdf_path.name} -> doc_id={doc_id}")
+
+    results = [evaluate_case(base_url, doc_id, case) for case in cases]
+    passed = sum(1 for r in results if r.get("passed"))
+    total = len(results)
+    summary = {
+        "base_url": base_url,
+        "doc_id": doc_id,
+        "upload": upload_info,
+        "total": total,
+        "passed": passed,
+        "failed": total - passed,
+        "pass_rate": round((passed / total) * 100, 2) if total else 0.0,
+        "results": results,
+    }
+
+    out_path = Path(args.out)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8")
+
+    print(json.dumps({k: v for k, v in summary.items() if k != "results"}, indent=2))
+    for r in results:
+        status = "PASS" if r.get("passed") else "FAIL"
+        print(f"[{status}] {r.get('id')}: grounded={r.get('grounded')} pages={r.get('pages')} keyword_ok={r.get('keyword_ok')}")
+        if not r.get("passed"):
+            print(f"  answer: {r.get('answer_preview','')}")
+    print(f"Report written to {out_path}")
+
+    sys.exit(0 if passed == total else 1)
+
+
+if __name__ == "__main__":
+    main()

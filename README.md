@@ -235,6 +235,16 @@ You can choose mode per request:
 
 Use "vector" to compare behavior.
 
+## Evaluation
+
+Run a small end-to-end RAG evaluation (API must be running):
+
+`ash
+.\venv\Scripts\python.exe eval\run_eval.py
+`
+
+See eval/README.md for details.
+
 ## Tests
 
 Run local tests (no Ollama/model download required for these unit tests):
@@ -267,6 +277,7 @@ See `docs/TRACEABILITY.md` for the full step log.
 ## Safety note
 
 Do not commit `.env` files or API keys. This repo includes `.env.example`; keep real secrets local.
+
 
 
 
