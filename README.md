@@ -1,67 +1,139 @@
 ﻿# DocuMind (RAG Document Q&A)
 
-A local-first **Retrieval-Augmented Generation (RAG)** project: upload documents (PDF/TXT/MD), ask questions in plain language, and get grounded answers with cited source chunks (page, chunk, similarity, rerank, hybrid score).
+DocuMind is a local-first **Retrieval-Augmented Generation (RAG)** project. You upload a document (PDF/TXT/MD), ask a question, and get a **grounded answer** with cited source chunks (page, chunk index, similarity, rerank score, hybrid score).
 
-Built to understand the RAG pipeline end-to-end (not as a LangChain black box) and to be useful for a real human problem: **making long PDFs searchable and answerable without reading the whole thing**.
+It is built to solve a real problem: **document overload**. Instead of reading long files end-to-end, a person can ask a question and verify the answer against the exact retrieved passages.
 
-> Real-world use cases: student course packs / lecture notes, NGO reports, policy briefs, medical leaflets, product manuals, HR policies, legal/contract summaries, research papers.
+> This is a learning/demo assistant, not a legal/medical authority.
 
-## What makes this useful
+## What it does
 
-- **Grounded answers**: the LLM is instructed to answer only from retrieved context and to say when the answer is not in the document.
-- **Source citations**: every answer returns the exact chunks used (page number, chunk index, similarity/rerank/hybrid scores).
-- **Hybrid retrieval**: combines BM25 keyword search + vector semantic search, then reranks results for better recall.
-- **Local & private**: runs with Ollama + ChromaDB; your documents don't leave your machine.
-- **Simple API + small web UI**: upload and ask from `/` or integrate via `/docs`.
+- **Grounded Q&A**: answers are generated from retrieved document context only; if missing, the API returns a "not found" style answer and `grounded=false`.
+- **Citations for verification**: each answer returns source chunks with page/chunk/similarity/rerank/hybrid scores.
+- **Hybrid retrieval**: combines BM25 keyword search + vector semantic search, then reranks with a cross-encoder.
+- **Document ingestion**: PDF/TXT/MD upload. PDFs use native extraction first, then OCR fallback for scanned/image-only pages.
+- **Local/private by default**: runs with local ChromaDB and local models (Ollama by default; Hugging Face optional).
+- **Simple interfaces**: web UI at `/`, Swagger docs at `/docs`, JSON API under `/api/v1`.
+- **Traceable project**: built in milestone steps/branches (see `docs/TRACEABILITY.md`).
 
-## How it works (RAG pipeline)
+## Architecture (high level)
 
 ```text
-PDF
-  -> text extraction (pypdf, page-aware)
-  -> chunking (recursive, overlap, page metadata preserved)
-  -> embeddings (nomic-embed-text via Ollama)
-  -> vector store (ChromaDB, cosine distance)
-
-Question
-  -> embed question
-  -> retrieve top candidates from Chroma
-  -> rerank candidates with a cross-encoder (better relevance than vector-only)
-  -> build grounded prompt with cited context
-  -> local LLM answer (Ollama)
-  -> answer + sources + grounded flag
+User/UI (/ or /docs)
+   |
+   v
+FastAPI (app/main.py)
+   |-------------------------------|
+   v                               v
+POST /api/v1/upload           POST /api/v1/ask
+(upload.py)                   (ask.py)
+   |                               |
+   v                               v
+Extract text                  Embed question
+(pdf.py / txt-md decode)      (embedder.py)
+   |                               |
+   v                               v
+Chunk + page metadata         Retrieve candidates
+(chunker.py)                  (retriever.py: vector + BM25 hybrid)
+   |                               |
+   v                               v
+Embed chunks                  Rerank top candidates
+(embedder.py)                 (reranker.py cross-encoder)
+   |                               |
+   v                               v
+Store in ChromaDB ----------> Build grounded prompt + call LLM
+(retriever.py)                -> answer + citations + grounded flag
 ```
 
-## Tech stack
+More detail: `docs/ARCHITECTURE.md` and `docs/LEARNING.md`.
 
-| Layer | Tool | Why |
+## RAG logic (how an answer is produced)
+
+### Indexing (upload)
+1. Validate file type (`.pdf`, `.txt`, `.md`).
+2. Extract text.
+   - PDF: `pypdf` page-by-page extraction.
+   - If a PDF page looks scanned/empty, render it (`pypdfium2`) and OCR it (`rapidocr-onnxruntime`).
+3. Split text into overlapping chunks and keep page/chunk metadata.
+4. Embed each chunk (Ollama or Hugging Face embedding model).
+5. Store chunks + vectors + metadata in a Chroma collection for that document.
+
+### Query (ask)
+1. Embed the user question.
+2. Retrieve candidates from the document collection.
+   - `vector` mode: semantic similarity only.
+   - `hybrid` mode (default): fuse vector similarity + BM25 keyword score.
+3. Rerank candidates with a cross-encoder (`question, chunk` pair scoring).
+4. Build a strict prompt: "use only this context; cite sources; say not found if missing".
+5. Generate answer with configured LLM provider.
+6. Return answer + `grounded` + source citations.
+
+## Tech stack / tools (and why)
+
+| Tool | Used for | Why it is here |
 |---|---|---|
-| API | FastAPI | Typed, fast, auto-docs |
-| PDF extraction | pypdf | Lightweight text extraction |
-| Chunking | langchain-text-splitters | Recursive splitting respects boundaries |
-| Embeddings | `nomic-embed-text` (Ollama) | Local, good quality |
-| Vector DB | ChromaDB | Persistent local vector search (cosine) |
-| Reranking | `cross-encoder/ms-marco-MiniLM-L-6-v2` | Improves relevance over raw vector similarity |
-| LLM | Ollama (default `tinyllama`) | Local inference, swappable model |
-| UI | Small static HTML page | No frontend build step |
+| FastAPI | API framework | Typed endpoints, validation, auto docs (`/docs`) |
+| Uvicorn | ASGI server | Runs FastAPI locally/dev |
+| Pydantic | Request/response schemas | Validates inputs/outputs (`AskRequest`, `AskResponse`, etc.) |
+| pypdf | PDF text extraction | Fast native extraction for digital PDFs |
+| pypdfium2 | PDF page rendering | Renders scanned pages for OCR fallback |
+| rapidocr-onnxruntime | OCR | Local OCR for image-only/scanned PDFs |
+| Pillow | Image support | Used in OCR/rendering path |
+| langchain-text-splitters | Chunking utility | Recursive text splitting (project keeps RAG logic explicit) |
+| Ollama (+ `ollama` Python client) | Local LLM/embeddings | Local/private inference, easy model switching |
+| Hugging Face (`sentence-transformers`, `transformers`) | Optional LLM/embeddings | Alternative provider when not using Ollama |
+| ChromaDB | Vector database | Local persistent vector storage + similarity search |
+| BM25 (custom `app/services/bm25.py`) | Keyword retrieval | Exact-term matching (names/numbers/IDs) |
+| sentence-transformers CrossEncoder | Reranking | Better relevance scoring than vector similarity alone |
+| PyTorch (`torch`) | Model runtime | Backend for transformer models/reranker |
+| pytest | Tests | Unit tests for chunking/BM25/hybrid fusion logic |
+| GitHub Actions | CI | Runs tests on push/PR (`.github/workflows/ci.yml`) |
+| Docker / docker-compose | Container run | Reproducible local run + Chroma volume |
 
-## Quick start
+## Project structure
 
-### 1) Prerequisites
+```text
+app/
+  main.py                 # FastAPI app, UI mount, health/debug
+  models.py               # Pydantic schemas
+  routers/
+    upload.py             # upload/list/delete documents
+    ask.py                # grounded Q&A endpoint
+  services/
+    pdf.py                # PDF extraction + OCR fallback
+    chunker.py            # page-aware chunking
+    embedder.py           # embeddings (Ollama/HF)
+    retriever.py          # Chroma storage + vector/BM25/hybrid retrieval
+    bm25.py               # BM25 keyword scorer
+    reranker.py           # cross-encoder reranker
+  static/
+    index.html            # minimal web UI
+docs/
+  ARCHITECTURE.md         # system design and data flow
+  LEARNING.md             # tool-by-tool and RAG learning guide
+  PROJECT_GUIDE.md        # practical guide
+  TRACEABILITY.md         # milestone/branch/commit log
+eval/
+  run_eval.py             # API-level evaluation runner
+  make_dashboard.py       # history dashboard generator
+  gold_clinic.json        # sample gold questions
+tests/                    # unit tests (CI)
+```
 
-- Python 3.11+ (for local run) or Docker
-- [Ollama](https://ollama.com/) running locally
+## Quick start (local)
 
-Pull the models:
+### 1. Prerequisites
+- Python 3.11+ recommended
+- Ollama installed and running (default provider)
+
+Pull models (Ollama default):
 
 ```bash
 ollama pull nomic-embed-text
 ollama pull tinyllama
 ```
 
-> You can swap `tinyllama` for a stronger local model (e.g. `llama3.2`, `mistral`, `qwen2.5`) by setting `CHAT_MODEL`.
-
-### 2) Run locally
+### 2. Install and run
 
 ```bash
 python -m venv venv
@@ -77,216 +149,123 @@ uvicorn app.main:app --reload
 ```
 
 Open:
-- Web UI: http://localhost:8000/
-- Swagger: http://localhost:8000/docs
+- UI: http://localhost:8000/
+- API docs: http://localhost:8000/docs
 - Health: http://localhost:8000/health
-
-### 3) Run with Docker
-
-```bash
-docker compose up --build
-```
-
-Notes:
-- The compose file points the container to Ollama on your host via `host.docker.internal`.
-- Chroma data is persisted in a Docker volume (`chroma_data`).
-- The first build can take a while because it installs PyTorch (CPU) and downloads the reranker model.
-
-## API
-
-### Upload/index a PDF
-
-```bash
-curl -X POST http://localhost:8000/api/v1/upload \
-  -F "file=@document.pdf"
-```
-
-Response:
-```json
-{
-  "doc_id": "uuid",
-  "chunks_stored": 87,
-  "filename": "document.pdf",
-  "message": "Indexed document.pdf (12 pages, 87 chunks)."
-}
-```
-
-### Ask a question
-
-```bash
-curl -X POST http://localhost:8000/api/v1/ask \
-  -H "Content-Type: application/json" \
-  -d '{
-    "doc_id": "<doc_id>",
-    "question": "What is the main conclusion?",
-    "top_k": 5
-  }'
-```
-
-Response (shape):
-```json
-{
-  "answer": "...",
-  "grounded": true,
-  "question": "What is the main conclusion?",
-  "doc_id": "...",
-  "sources": [
-    {
-      "text": "...chunk text...",
-      "chunk_index": 12,
-      "page_number": 3,
-      "similarity": 0.71,
-      "rerank_score": 8.42,
-      "source": "document.pdf"
-    }
-  ]
-}
-```
-
-### Other endpoints
-
-- `GET /api/v1/documents` �?" list indexed documents
-- `DELETE /api/v1/documents/{doc_id}` �?" delete an indexed document
-- `GET /debug/{doc_id}` �?" inspect stored chunks (dev helper)
 
 ## Configuration
 
-Environment variables (see `.env.example`):
+Copy `.env.example` to `.env` as needed.
+
+| Variable | Default | Description |
+|---|---|---|
+| `OLLAMA_HOST` | `http://localhost:11434` | Ollama server URL |
+| `CHAT_MODEL` | `tinyllama` | Ollama chat model |
+| `EMBED_MODEL` | `nomic-embed-text` | Ollama embedding model |
+| `LLM_PROVIDER` | `ollama` | `ollama` or `huggingface` |
+| `EMBED_PROVIDER` | `ollama` | `ollama` or `huggingface` |
+| `HF_CHAT_MODEL` | `Qwen/Qwen2.5-0.5B-Instruct` | Hugging Face chat model |
+| `HF_EMBED_MODEL` | `sentence-transformers/all-MiniLM-L6-v2` | Hugging Face embedding model |
+| `RERANKER_MODEL` | `cross-encoder/ms-marco-MiniLM-L-6-v2` | Cross-encoder reranker model |
+| `CHROMA_PATH` | `./chroma_db` | Chroma persistence directory |
+| `OCR_ENABLED` | `true` | PDF OCR fallback on/off |
+
+### Switch to Hugging Face (optional)
 
 ```env
-OLLAMA_HOST=http://localhost:11434
-CHAT_MODEL=tinyllama
-EMBED_MODEL=nomic-embed-text
-RERANKER_MODEL=cross-encoder/ms-marco-MiniLM-L-6-v2
-CHROMA_PATH=./chroma_db
+LLM_PROVIDER=huggingface
+EMBED_PROVIDER=huggingface
+HF_EMBED_MODEL=sentence-transformers/all-MiniLM-L6-v2
+HF_CHAT_MODEL=Qwen/Qwen2.5-0.5B-Instruct
 ```
 
-## Project structure
+Restart the API and **re-index documents** after changing embedding provider/model (vector dimensions/space change).
 
-```text
-app/
-  main.py                 # FastAPI app + static UI mount
-  models.py               # Pydantic request/response schemas
-  routers/
-    upload.py             # upload/list/delete documents
-    ask.py                # grounded Q&A endpoint
-  services/
-    pdf.py                # PDF text extraction (page-aware)
-    chunker.py            # recursive chunking with page metadata
-    embedder.py           # Ollama embeddings
-    retriever.py          # ChromaDB storage + vector retrieval
-    reranker.py           # cross-encoder reranking
-  static/
-    index.html            # minimal web UI
-Dockerfile
-docker-compose.yml
-requirements.txt
-```
+## API endpoints
 
-## Design decisions (and what I learned)
+- `POST /api/v1/upload` - upload and index a PDF/TXT/MD file
+- `POST /api/v1/ask` - ask a grounded question about one indexed document
+- `GET /api/v1/documents` - list indexed documents
+- `DELETE /api/v1/documents/{doc_id}` - delete an indexed document
+- `GET /health` - config/health info
+- `GET /debug/{doc_id}` - dev helper to inspect stored chunks
 
-- **Page-aware chunking**: page markers are preserved during extraction so answers can point to pages, not just chunks.
-- **OCR fallback**: when a PDF page has little/no extractable text, the app renders the page and runs OCR so scanned documents can still be indexed.
-- **Cosine distance**: Chroma is configured with `hnsw:space: cosine` because embedding similarity is directional.
-- **Retrieve more, rerank less**: vector search fetches candidates; a cross-encoder reranks them for actual question-chunk relevance before prompting the LLM.
-- **Grounding over guessing**: the prompt explicitly forbids outside knowledge and returns a `grounded` flag so clients can detect "not found".
-- **Local-first**: no external API keys required; good for private documents and learning the mechanics.
+### Ask request example
 
-## Learn RAG by reading this code
-
-If you want to understand RAG, follow the request path in this order:
-
-1. `app/routers/upload.py` — entry point: receives a PDF and orchestrates indexing.
-2. `app/services/pdf.py` — extraction: turns PDF pages into text (and shows why scanned PDFs are hard).
-3. `app/services/chunker.py` — chunking: splits text into retrievable units while keeping page metadata.
-4. `app/services/embedder.py` — embeddings: converts text/chunks into vectors.
-5. `app/services/retriever.py` — vector store: stores vectors in Chroma and retrieves the nearest chunks by cosine similarity.
-6. `app/services/reranker.py` — second-stage ranking: re-scores candidates using the question + chunk together.
-7. `app/routers/ask.py` — generation: builds a grounded prompt, calls the LLM, returns answer + sources.
-
-Key RAG concepts to notice:
-- **Indexing vs querying** are different pipelines.
-- **Chunking quality** controls what can be retrieved.
-- **Similarity is not the same as relevance** (why reranking helps).
-- **Grounding/citations** are what make RAG safer and more useful than plain chat.
-
-## Limitations (honest)
-
-- **Scanned PDFs / images**: OCR fallback is included (`rapidocr-onnxruntime` + `pypdfium2`), but OCR quality depends on scan quality.
-- **Model quality depends on your local LLM**: `tinyllama` is fast/small but not the smartest; use a stronger model for better answers.
-- **No auth / multi-user isolation**: intended as a local/dev project.
-- **No evaluation harness yet**: next step is adding RAGAS-style evaluation.
-
-## Hybrid retrieval (why)
-
-- **Vector search** is good at meaning/paraphrases.
-- **BM25 keyword search** is good at exact terms (names, numbers, IDs, rare words).
-- This project fuses both (hybrid) then uses a cross-encoder reranker to pick the best chunks for the LLM.
-
-You can choose mode per request:
-
-`json
+```json
 {
-  "doc_id": "...",
-  "question": "...",
-  "retrieval_mode": "hybrid"
+  "doc_id": "<doc_id>",
+  "question": "What are the clinic hours?",
+  "top_k": 5,
+  "retrieval_mode": "hybrid",
+  "answer_style": "clear"
 }
-`
+```
 
-Use "vector" to compare behavior.
+`retrieval_mode` can be:
+- `hybrid` (default): BM25 + vector fusion
+- `vector`: semantic-only retrieval
 
 ## Evaluation
 
-Run a small end-to-end RAG evaluation (API must be running):
+Run end-to-end evaluation against a running API:
 
-`ash
+```bash
+# single run
 .\venv\Scripts\python.exe eval\run_eval.py
-`
 
-See eval/README.md for details.
+# compare hybrid vs vector
+.\venv\Scripts\python.exe eval\run_eval.py --compare
 
-## Tests
+# generate markdown dashboard from history
+.\venv\Scripts\python.exe eval\make_dashboard.py
+```
 
-Run local tests (no Ollama/model download required for these unit tests):
+Outputs:
+- `eval/reports/latest-report.json`
+- `eval/reports/history.json`
+- `eval/reports/dashboard.md`
 
-`ash
+See `eval/README.md` for details.
+
+## Tests and CI
+
+Run local unit tests:
+
+```bash
 .\venv\Scripts\python.exe -m pytest -q
-`
+```
+
+CI runs the same unit tests on push/PR via GitHub Actions (`.github/workflows/ci.yml`).
 
 ## Project traceability (step-by-step)
 
-This repo is documented as milestones so the evolution is clear:
+This repo is intentionally built as milestones (branches + commits):
 
-- `step/01-mvp-rag-pipeline` (`2c3c2f1`) — MVP RAG pipeline
-- `step/02-docs-readme` (`daa6f7b`) — README/architecture docs
-- `step/03-grounded-rag-ui` (`9d3dfc3`) — grounded answers, citations, UI, doc management
-- `step/04-ocr-fallback` (`34e5102`) — OCR fallback for scanned PDFs
-- `step/05-hybrid-retrieval` (next) — BM25 + vector hybrid retrieval
+- Step 1: MVP RAG pipeline
+- Step 2: README/architecture explanation
+- Step 3: grounded answers + citations + UI
+- Step 4: OCR fallback for scanned PDFs
+- Step 5: hybrid retrieval (BM25 + vector)
+- Step 6: tests + CI
+- Step 7: Hugging Face provider option
+- Step 8: evaluation set + runner
+- Step 9: eval compare + TXT/MD support + branding
+- Step 11: eval history + dashboard
 
-See `docs/TRACEABILITY.md` for the full step log.
+See the full log in `docs/TRACEABILITY.md`.
 
-## Roadmap
+## Limitations (honest)
 
-- [x] OCR fallback for scanned PDFs
-- [x] Hybrid retrieval (BM25 + vectors)
-- [ ] Streaming responses
-- [ ] RAG evaluation (faithfulness / relevance)
-- [ ] Multi-document chat / collections
-- [ ] Auth + deployment profile
+- OCR quality depends on scan quality.
+- Small local models (e.g. `tinyllama`) can give weak wording even when retrieval is correct.
+- No authentication/multi-user isolation yet.
+- No streaming responses yet.
+- Evaluation is a small sanity set, not a full benchmark.
+- If you change embedding model/provider, you must re-index documents.
 
 ## Safety note
 
-Do not commit `.env` files or API keys. This repo includes `.env.example`; keep real secrets local.
-
-
-
-
-
-
-
-
-
-
-
-
-
+- Do not commit `.env` or secrets.
+- Keep API keys local; rotate any exposed key.
+- Do not upload sensitive personal documents to shared deployments without auth/isolation.

@@ -16,33 +16,69 @@ This repo is intentionally built step by step so you can follow how a simple RAG
 | 2. README / project explanation | Explain the pipeline and architecture | `step/02-docs-readme` | `daa6f7b` | Done |
 | 3. Grounded RAG app + UI | Fix core bugs, add citations/grounded flag, document list/delete, small web UI, learning docs | `step/03-grounded-rag-ui` | `9d3dfc3` | Done |
 | 4. OCR fallback | Index scanned/image-only PDFs via local OCR | `step/04-ocr-fallback` | `34e5102` | Done |
-| 5. Hybrid retrieval | Combine BM25 (keyword) + vector search for better retrieval | `step/05-hybrid-retrieval` | `pending` | Done (on step branch) |
+| 5. Hybrid retrieval | Combine BM25 (keyword) + vector search for better retrieval | `step/05-hybrid-retrieval` | `f59a86d` | Done |
+| 6. Tests + CI | Add unit tests and GitHub Actions CI for core RAG logic | `step/06-tests-ci` | `0bd1382` | Done |
+| 7. Hugging Face provider | Add HF embedding/LLM provider option alongside Ollama | `step/07-hf-provider-option` | `b26c245` | Done |
+| 8. Evaluation starter | Add gold Q&A set and API evaluation runner | `step/08-evaluation-starter` | `cc40759` | Done |
+| 9. Eval compare + branding + TXT/MD | Compare hybrid vs vector, improve branding, support TXT/MD ingestion | `step/09-eval-compare-and-branding` | `3b95521` | Done |
+| 11. Eval dashboard/history | Save eval run history and generate a markdown dashboard for comparisons | `step/11-eval-dashboard-history` | `6dfe88f` | Done |
+| 12. Documentation architecture guide | Document full architecture, tools, logic, and learning path | `step/12-documentation-architecture-guide` | _pending_ | In progress |
 
 ## What each step means (learning)
 
-### Step 1 — MVP RAG pipeline
-**Human problem:** “I have a PDF and need answers from it.”
+### Step 1 - MVP RAG pipeline
+**Human problem:** "I have a PDF and need answers from it."
 **RAG concepts:** ingestion, chunking, embeddings, vector store, retrieval, reranking, generation.
 **Key code:** `app/services/*`, `app/routers/upload.py`, `app/routers/ask.py`.
 
-### Step 2 — README / project explanation
+### Step 2 - README / project explanation
 **Human problem:** others (and future you) need to understand the project.
 **RAG concepts:** pipeline explanation, architecture, tradeoffs.
 
-### Step 3 — Grounded RAG app + UI
+### Step 3 - Grounded RAG app + UI
 **Human problem:** users need trustworthy, verifiable answers (not hallucinations).
-**RAG concepts:** grounding, citations, page provenance, retrieval/rerank visibility, “not found” behavior.
+**RAG concepts:** grounding, citations, page provenance, retrieval/rerank visibility, "not found" behavior.
 **Key additions:** `grounded` response, page/chunk citations, `/` web UI, docs list/delete, `docs/PROJECT_GUIDE.md`.
 
-### Step 4 — OCR fallback
+### Step 4 - OCR fallback
 **Human problem:** many real PDFs are scanned (no text layer).
 **RAG concepts:** ingestion robustness; OCR quality affects downstream chunking/retrieval.
 **Key additions:** `pypdfium2` rendering + `rapidocr-onnxruntime` OCR fallback in `app/services/pdf.py`.
 
-### Step 5 — Hybrid retrieval
+### Step 5 - Hybrid retrieval
 **Human problem:** semantic search misses exact keywords/names/numbers; keyword search misses paraphrases.
 **RAG concepts:** BM25 keyword retrieval + vector semantic retrieval, score fusion, better recall.
 **Key additions:** `app/services/bm25.py`, hybrid mode in `app/services/retriever.py`, `retrieval_mode` in API/UI.
+
+### Step 6 - Tests + CI
+**Human problem:** code changes can silently break retrieval logic.
+**RAG/engineering concepts:** regression tests for chunking/retrieval fusion; CI automation.
+**Key additions:** `tests/`, `.github/workflows/ci.yml`.
+
+### Step 7 - Hugging Face provider
+**Human problem:** users may not want Ollama-only setup.
+**RAG concepts:** provider abstraction; embeddings/generation backends are swappable.
+**Key additions:** provider settings in `embedder.py` and `ask.py`.
+
+### Step 8 - Evaluation starter
+**Human problem:** "seems to work" is not enough; we need repeatable checks.
+**RAG concepts:** groundedness checks, retrieval signal (expected pages), answer signal (keywords).
+**Key additions:** `eval/gold_clinic.json`, `eval/run_eval.py`.
+
+### Step 9 - Eval compare + branding + TXT/MD
+**Human problem:** prove hybrid retrieval helps and support common non-PDF notes.
+**RAG concepts:** A/B retrieval comparison (hybrid vs vector), broader ingestion formats.
+**Key additions:** eval compare mode, TXT/MD upload support, DocuMind branding.
+
+### Step 11 - Eval dashboard/history
+**Human problem:** one-off eval results are hard to track over time.
+**RAG/engineering concepts:** experiment history, lightweight reporting dashboard.
+**Key additions:** `eval/reports/history.json` append + `eval/make_dashboard.py`.
+
+### Step 12 - Documentation architecture guide
+**Human problem:** the project needs to be understandable by humans (and future you), not just runnable.
+**Learning concepts:** architecture, data flow, tool choices, RAG logic, debugging mental model.
+**Key additions:** `docs/ARCHITECTURE.md`, `docs/LEARNING.md`, refreshed README/project guide.
 
 ## Branch / milestone convention
 
@@ -62,12 +98,3 @@ git log --oneline --decorate --graph --all
 # jump to a milestone
 git checkout step/03-grounded-rag-ui
 ```
-
-
-
-
-
-
-
-
-
