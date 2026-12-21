@@ -1,6 +1,6 @@
-﻿# RAG PDF Q&A API
+﻿# DocuMind (RAG Document Q&A)
 
-A local-first **Retrieval-Augmented Generation (RAG)** API: upload a PDF, ask questions in plain language, and get answers grounded in the document with cited source chunks (page, chunk, similarity, rerank score).
+A local-first **Retrieval-Augmented Generation (RAG)** project: upload documents (PDF/TXT/MD), ask questions in plain language, and get grounded answers with cited source chunks (page, chunk, similarity, rerank, hybrid score).
 
 Built to understand the RAG pipeline end-to-end (not as a LangChain black box) and to be useful for a real human problem: **making long PDFs searchable and answerable without reading the whole thing**.
 
@@ -277,6 +277,7 @@ See `docs/TRACEABILITY.md` for the full step log.
 ## Safety note
 
 Do not commit `.env` files or API keys. This repo includes `.env.example`; keep real secrets local.
+
 
 
 

@@ -50,14 +50,14 @@
   <div class="wrap">
     <header>
       <h1>RAG PDF Q&A</h1>
-      <p class="lead">Upload a PDF, ask a question, and get an answer grounded in the document with cited sources. Built for real documents (reports, manuals, policies, course notes) — runs locally.</p>
+      <p class="lead">Upload a document (PDF/TXT/MD), ask a question, and get an answer grounded in the document with cited sources. Built for real documents (reports, manuals, policies, course notes) — runs locally.</p>
     </header>
 
     <div class="grid">
       <section class="card">
-        <h2>1. Upload a PDF</h2>
-        <label for="pdf">PDF file</label>
-        <input id="pdf" type="file" accept="application/pdf,.pdf" />
+        <h2>1. Upload a document</h2>
+        <label for="pdf">Document file (PDF, TXT, MD)</label>
+        <input id="pdf" type="file" accept=".pdf,.txt,.md,application/pdf,text/plain,text/markdown" />
         <div style="height:10px"></div>
         <div class="row">
           <button id="uploadBtn">Upload & index</button>
@@ -186,7 +186,7 @@ async function deleteDoc(docId) {
 
 $('uploadBtn').onclick = async () => {
   const file = $('pdf').files[0];
-  if (!file) { setStatus(uploadStatus, 'Choose a PDF file first.', 'err'); return; }
+  if (!file) { setStatus(uploadStatus, 'Choose a PDF/TXT/MD file first.', 'err'); return; }
   const btn = $('uploadBtn');
   btn.disabled = true;
   setStatus(uploadStatus, 'Uploading and indexing… (first run may download models)', '');
@@ -260,6 +260,7 @@ loadDocs();
 </script>
 </body>
 </html>
+
 
 
 
