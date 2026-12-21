@@ -68,7 +68,7 @@ Open:
 
 ### Chat sessions (follow-up questions)
 - `POST /api/v1/sessions` with `{ "doc_id": "...", "title": "optional" }`
-- Use returned `session_id` in `/api/v1/ask` to keep follow-up context.
+- Use returned `session_id` in `/api/v1/ask` or `/api/v1/ask/stream` to keep follow-up context.
 - `GET /api/v1/sessions?doc_id=...` lists sessions; `GET /api/v1/sessions/{id}` returns messages.
 - Sessions/messages are persisted locally in SQLite (`CHAT_DB_PATH`, default `./chat_history.db`).
 
@@ -80,6 +80,12 @@ Returns a `doc_id` used for questions.
 
 ### Ask a question
 `POST /api/v1/ask` (supports optional `session_id`)
+
+For incremental answers, use `POST /api/v1/ask/stream` with the **same JSON body**. It returns `text/event-stream` events:
+- `meta`: request ids + source count
+- `token`: answer text chunk
+- `done`: final answer/citations (same fields as `/ask`)
+- `error`: provider failure detail
 
 Example:
 
@@ -118,6 +124,8 @@ Options:
 3. `app/services/bm25.py` provides keyword scoring for hybrid mode.
 4. `app/services/reranker.py` reranks candidates with a cross-encoder.
 5. `app/routers/ask.py` builds a grounded prompt and calls the configured LLM.
+   - `/api/v1/ask` returns the completed answer as JSON.
+   - `/api/v1/ask/stream` streams tokens as SSE and ends with a final `done` event.
 6. Response includes answer + citations + `grounded` (+ session history when `session_id` is used).
 
 ## 6) Configuration (important)
@@ -163,7 +171,7 @@ GitHub Actions runs the same tests on push/PR (`.github/workflows/ci.yml`).
 
 ## 9) Common issues
 
-- **`/ask` returns 503**: LLM provider not ready (Ollama not running/model missing, or HF model load issue).
+- **`/ask` returns 503 / stream emits `error`**: LLM provider not ready (Ollama not running/model missing, or HF model load issue).
 - **Weak answers**: use a stronger chat model than `tinyllama`.
 - **Scanned PDF gives poor/no text**: OCR fallback may produce low-quality text on bad scans.
 - **Changed embedding model**: re-upload/re-index docs.

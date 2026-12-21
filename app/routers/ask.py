@@ -1,7 +1,11 @@
-﻿import os
-from typing import List, Optional
+﻿import json
+import os
+import threading
+from dataclasses import dataclass
+from typing import Iterator, List, Optional
 
 from fastapi import APIRouter, HTTPException
+from fastapi.responses import StreamingResponse
 
 from app.models import AskRequest, AskResponse, ChatMessageModel, SourceChunk
 from app.services.chat_store import chat_store
@@ -15,9 +19,25 @@ if not OLLAMA_HOST.startswith("http"):
 CHAT_MODEL = os.getenv("CHAT_MODEL", "tinyllama")
 HF_CHAT_MODEL = os.getenv("HF_CHAT_MODEL", "Qwen/Qwen2.5-0.5B-Instruct")
 
+_NO_CONTEXT_ANSWER = (
+    "I cannot find this information in the document. "
+    "Try rephrasing the question, asking a more specific question, or uploading a text-based/OCR'd PDF."
+)
+_NOT_FOUND_ANSWER = "I cannot find this information in the document."
+
 _ollama_client = None
 _hf_pipe = None
 router = APIRouter()
+
+
+@dataclass
+class PreparedAsk:
+    """Everything both the normal and streaming ask endpoints share."""
+
+    prompt: str
+    top_results: List[dict]
+    history: List[dict]
+    direct_answer: Optional[str] = None  # Used when no relevant chunks were found.
 
 
 def _get_ollama_client():
@@ -63,6 +83,86 @@ def _generate_answer(prompt: str) -> str:
         options={"temperature": 0.1},
     )
     return (response.get("message", {}) or {}).get("content", "").strip()
+
+
+def _iter_hf_answer_chunks(prompt: str) -> Iterator[str]:
+    """Stream Hugging Face text-generation output with transformers' streamer.
+
+    If a pipeline has no tokenizer (unusual custom setups), fall back to one final chunk.
+    """
+    from transformers import TextIteratorStreamer  # lazy import
+
+    pipe = _get_hf_pipe()
+    tokenizer = getattr(pipe, "tokenizer", None)
+    if tokenizer is None:
+        answer = _generate_answer(prompt)
+        if answer:
+            yield answer
+        return
+
+    streamer = TextIteratorStreamer(
+        tokenizer,
+        skip_prompt=True,
+        skip_special_tokens=True,
+    )
+    errors: List[Exception] = []
+
+    def _run_pipe():
+        try:
+            pipe(
+                prompt,
+                max_new_tokens=350,
+                do_sample=False,
+                streamer=streamer,
+            )
+        except Exception as exc:
+            errors.append(exc)
+            try:
+                streamer.end()
+            except Exception:
+                pass
+
+    worker = threading.Thread(target=_run_pipe, daemon=True)
+    worker.start()
+    for text in streamer:
+        if text:
+            yield text
+    worker.join()
+    if errors:
+        raise errors[0]
+
+
+def _iter_answer_chunks(prompt: str) -> Iterator[str]:
+    """Yield answer text chunks from the configured provider."""
+    if LLM_PROVIDER == "huggingface":
+        yield from _iter_hf_answer_chunks(prompt)
+        return
+
+    client = _get_ollama_client()
+    response = client.chat(
+        model=CHAT_MODEL,
+        messages=[{"role": "user", "content": prompt}],
+        options={"temperature": 0.1},
+        stream=True,
+    )
+    for part in response:
+        try:
+            message = part.get("message", {}) or {}
+            text = message.get("content", "") if hasattr(message, "get") else getattr(message, "content", "")
+        except AttributeError:
+            message = getattr(part, "message", None)
+            text = getattr(message, "content", "") if message is not None else getattr(part, "content", "")
+        if text:
+            yield text
+
+
+def _llm_error_detail(error: Exception) -> str:
+    detail = f"LLM request failed ({error}). Provider={LLM_PROVIDER}. "
+    if LLM_PROVIDER == "huggingface":
+        detail += f"Check HF_CHAT_MODEL='{HF_CHAT_MODEL}' and that transformers/torch are installed."
+    else:
+        detail += f"Make sure Ollama is running and the model '{CHAT_MODEL}' is pulled."
+    return detail
 
 
 def _build_context(chunks: List[dict]) -> str:
@@ -126,20 +226,21 @@ def _build_chat_history_text(history: List[dict]) -> str:
     return "\n".join(lines)
 
 
-@router.post("/ask", response_model=AskResponse)
-def ask_question(request: AskRequest):
-    # Confirm the document exists.
+def _validate_document(doc_id: str) -> None:
     try:
-        collection = get_collection(request.doc_id)
+        collection = get_collection(doc_id)
         if collection.count() == 0:
             raise HTTPException(status_code=404, detail="Document not found or has no indexed chunks.")
     except HTTPException:
         raise
     except Exception:
-        raise HTTPException(status_code=404, detail="Document not found. Upload a PDF first and use its doc_id.")
+        raise HTTPException(status_code=404, detail="Document not found. Upload a document first and use its doc_id.")
 
-    # Load session history (optional).
-    session = None
+
+def _prepare_ask(request: AskRequest) -> PreparedAsk:
+    """Validate doc/session, retrieve+rank evidence, and build the grounded prompt."""
+    _validate_document(request.doc_id)
+
     history: List[dict] = []
     if request.session_id:
         session = chat_store.get_session(request.session_id)
@@ -163,29 +264,7 @@ def ask_question(request: AskRequest):
     )
 
     if not candidates:
-        answer = (
-            "I cannot find this information in the document. "
-            "Try rephrasing the question, asking a more specific question, or uploading a text-based/OCR'd PDF."
-        )
-        grounded = False
-        if request.session_id:
-            chat_store.append_message(request.session_id, "user", request.question)
-            updated = chat_store.append_message(request.session_id, "assistant", answer, grounded=False)
-            if updated:
-                history = [
-                    {"role": m.role, "content": m.content, "created_at": m.created_at, "grounded": m.grounded}
-                    for m in updated.messages[-10:]
-                ]
-        return AskResponse(
-            answer=answer,
-            sources=[],
-            doc_id=request.doc_id,
-            question=request.question,
-            grounded=grounded,
-            retrieval_mode=request.retrieval_mode,
-            session_id=request.session_id,
-            chat_history=[ChatMessageModel(**m) for m in history],
-        )
+        return PreparedAsk(prompt="", top_results=[], history=history, direct_answer=_NO_CONTEXT_ANSWER)
 
     top_results = rerank(query=retrieval_question, chunks=candidates, top_n=request.top_k)
     context = _build_context(top_results)
@@ -215,52 +294,147 @@ Context from the document:
 Current question: {request.question}
 
 Answer:"""
+    return PreparedAsk(prompt=prompt, top_results=top_results, history=history)
+
+
+def _build_source_models(top_results: List[dict]) -> List[SourceChunk]:
+    return [
+        SourceChunk(
+            text=r["text"],
+            chunk_index=r.get("metadata", {}).get("chunk_index", i),
+            page_number=r.get("metadata", {}).get("page_number"),
+            similarity=r.get("similarity"),
+            rerank_score=r.get("rerank_score"),
+            hybrid_score=r.get("hybrid_score"),
+            source=r.get("metadata", {}).get("source", "unknown"),
+        )
+        for i, r in enumerate(top_results)
+    ]
+
+
+def _save_turn(request: AskRequest, history: List[dict], answer: str, grounded: bool) -> List[dict]:
+    if not request.session_id:
+        return history
+    chat_store.append_message(request.session_id, "user", request.question)
+    updated = chat_store.append_message(request.session_id, "assistant", answer, grounded=grounded)
+    if updated:
+        history = [
+            {"role": m.role, "content": m.content, "created_at": m.created_at, "grounded": m.grounded}
+            for m in updated.messages[-10:]
+        ]
+    return history
+
+
+def _sse_event(event: str, payload: dict) -> str:
+    return f"event: {event}\ndata: {json.dumps(payload, ensure_ascii=False)}\n\n"
+
+
+def _stream_events(
+    request: AskRequest,
+    prepared: PreparedAsk,
+    chunk_iterator=None,
+) -> Iterator[str]:
+    """Server-Sent Events stream: meta -> token* -> done (or error)."""
+    source_models = _build_source_models(prepared.top_results)
+
+    def emit(event: str, payload: dict) -> str:
+        return _sse_event(event, {"type": event, **payload})
 
     try:
-        answer = _generate_answer(prompt)
-    except Exception as e:
-        detail = (
-            f"LLM request failed ({e}). "
-            f"Provider={LLM_PROVIDER}. "
+        yield emit(
+            "meta",
+            {
+                "doc_id": request.doc_id,
+                "question": request.question,
+                "retrieval_mode": request.retrieval_mode,
+                "session_id": request.session_id,
+                "source_count": len(source_models),
+            },
         )
-        if LLM_PROVIDER == "huggingface":
-            detail += f"Check HF_CHAT_MODEL='{HF_CHAT_MODEL}' and that transformers/torch are installed."
-        else:
-            detail += f"Make sure Ollama is running and the model '{CHAT_MODEL}' is pulled."
-        raise HTTPException(status_code=503, detail=detail)
 
-    if not answer:
-        answer = "I cannot find this information in the document."
+        if prepared.direct_answer is not None:
+            answer = prepared.direct_answer
+            yield emit("token", {"text": answer})
+        else:
+            get_chunks = chunk_iterator or _iter_answer_chunks
+            parts: List[str] = []
+            for piece in get_chunks(prepared.prompt):
+                if piece:
+                    parts.append(piece)
+                    yield emit("token", {"text": piece})
+            answer = "".join(parts).strip()
+            if not answer:
+                answer = _NOT_FOUND_ANSWER
+
+        grounded = _is_grounded(answer)
+        try:
+            history = _save_turn(request, prepared.history, answer, grounded)
+        except Exception as e:
+            # A DB issue should not discard an answer that was already streamed.
+            print(f"[chat] could not save streamed turn: {e}")
+            history = prepared.history
+
+        final = AskResponse(
+            answer=answer,
+            sources=source_models,
+            doc_id=request.doc_id,
+            question=request.question,
+            grounded=grounded,
+            retrieval_mode=request.retrieval_mode,
+            session_id=request.session_id,
+            chat_history=[ChatMessageModel(**m) for m in history],
+        )
+        yield emit("done", final.model_dump())
+    except Exception as e:
+        yield emit("error", {"detail": _llm_error_detail(e)})
+
+
+@router.post("/ask", response_model=AskResponse)
+def ask_question(request: AskRequest):
+    prepared = _prepare_ask(request)
+
+    if prepared.direct_answer is not None:
+        answer = prepared.direct_answer
+    else:
+        try:
+            answer = _generate_answer(prepared.prompt)
+        except Exception as e:
+            raise HTTPException(status_code=503, detail=_llm_error_detail(e))
+        if not answer:
+            answer = _NOT_FOUND_ANSWER
 
     grounded = _is_grounded(answer)
-
-    if request.session_id:
-        chat_store.append_message(request.session_id, "user", request.question)
-        updated = chat_store.append_message(request.session_id, "assistant", answer, grounded=grounded)
-        if updated:
-            history = [
-                {"role": m.role, "content": m.content, "created_at": m.created_at, "grounded": m.grounded}
-                for m in updated.messages[-10:]
-            ]
+    history = _save_turn(request, prepared.history, answer, grounded)
 
     return AskResponse(
         answer=answer,
-        sources=[
-            SourceChunk(
-                text=r["text"],
-                chunk_index=r.get("metadata", {}).get("chunk_index", i),
-                page_number=r.get("metadata", {}).get("page_number"),
-                similarity=r.get("similarity"),
-                rerank_score=r.get("rerank_score"),
-                hybrid_score=r.get("hybrid_score"),
-                source=r.get("metadata", {}).get("source", "unknown"),
-            )
-            for i, r in enumerate(top_results)
-        ],
+        sources=_build_source_models(prepared.top_results),
         doc_id=request.doc_id,
         question=request.question,
         grounded=grounded,
         retrieval_mode=request.retrieval_mode,
         session_id=request.session_id,
         chat_history=[ChatMessageModel(**m) for m in history],
+    )
+
+
+@router.post("/ask/stream")
+def ask_question_stream(request: AskRequest):
+    """Stream a grounded answer as Server-Sent Events (SSE).
+
+    Event sequence:
+      - meta: request identifiers + source count (retrieval already done)
+      - token: incremental answer text from the LLM
+      - done: final AskResponse (answer, grounded, sources, chat history)
+      - error: provider/generation failure detail
+    """
+    prepared = _prepare_ask(request)
+    return StreamingResponse(
+        _stream_events(request, prepared),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
     )

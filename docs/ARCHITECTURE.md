@@ -70,7 +70,7 @@ It is intentionally local-first and explicit (no black-box RAG framework orchest
 | Vector store            |                    | app/routers/ask.py        |
 | ChromaDB (local)        |                    | - grounded prompt         |
 | services/retriever.py   |                    | - Ollama or HuggingFace   |
-| - persistent collection  |                   | - returns answer+sources  |
+| - persistent collection  |                   | - answer + sources        |
 +-------------------------+                    +---------------------------+
 ```
 
@@ -80,7 +80,7 @@ It is intentionally local-first and explicit (no black-box RAG framework orchest
 |---|---|---|
 | API entrypoint | `app/main.py` | Creates FastAPI app, mounts routers under `/api/v1`, serves UI at `/`, exposes `/health` and `/debug/{doc_id}`. |
 | Upload router | `app/routers/upload.py` | Accepts PDF/TXT/MD uploads, orchestrates indexing, lists/deletes indexed documents. |
-| Ask router | `app/routers/ask.py` | Validates question request, loads session history (optional), retrieves+ranks context, builds grounded prompt, calls LLM, returns answer/citations. |
+| Ask router | `app/routers/ask.py` | Validates question request, loads session history (optional), retrieves+ranks context, builds grounded prompt, calls LLM, returns answer/citations via JSON (`/ask`) or SSE (`/ask/stream`). |
 | Sessions router | `app/routers/sessions.py` | Creates/lists/reads/deletes chat sessions for follow-up questions. |
 | PDF/text extraction | `app/services/pdf.py` | Extracts PDF text page-by-page; detects scanned/empty pages and falls back to OCR. |
 | Chunking | `app/services/chunker.py` | Splits text into overlapping chunks; preserves page provenance (`[[PAGE N]]` markers). |
@@ -126,7 +126,7 @@ Endpoint: `POST /api/v1/upload`
 
 ## 5. Query flow (ask)
 
-Endpoint: `POST /api/v1/ask`
+Endpoints: `POST /api/v1/ask` (JSON) and `POST /api/v1/ask/stream` (SSE)
 
 1. **Validate request** (`models.py` / FastAPI)
    - `doc_id`, `question`, `top_k`, `answer_style`, `retrieval_mode`, optional `language`, optional `session_id`.
@@ -154,10 +154,13 @@ Endpoint: `POST /api/v1/ask`
    - Rules: use only context; if missing answer say exactly "I cannot find this information in the document."; cite sources.
 7. **Generate answer**
    - Ollama chat (`CHAT_MODEL`) or Hugging Face text-generation (`HF_CHAT_MODEL`).
+   - `/ask` waits for the complete answer.
+   - `/ask/stream` yields incremental tokens through Ollama `stream=True` or Hugging Face `TextIteratorStreamer`.
 8. **Persist chat turn (optional)**
    - Append user question + assistant answer to the session store.
 9. **Return response**
-   - `answer`, `grounded` (heuristic refusal-marker check), `sources` (text/page/chunk/similarity/rerank/hybrid), `retrieval_mode`, `session_id`, `chat_history`.
+   - `/ask`: `answer`, `grounded` (heuristic refusal-marker check), `sources` (text/page/chunk/similarity/rerank/hybrid), `retrieval_mode`, `session_id`, `chat_history`.
+   - `/ask/stream`: `meta` -> `token`* -> `done` (same final response) or `error`.
 
 ## 6. Data model
 
@@ -176,6 +179,7 @@ Endpoint: `POST /api/v1/ask`
 - `AskRequest`: question + retrieval/generation options + optional `session_id`.
 - `SourceChunk`: evidence returned to the user.
 - `AskResponse`: answer + `grounded` + sources + optional session history.
+- SSE events: `meta` (ids/source_count), `token` (`text`), `done` (`AskResponse`), `error` (`detail`).
 - `CreateSessionRequest`, `ChatSessionModel`, `ChatSessionDetail`, `SessionListResponse`.
 - `UploadResponse`, `DocumentInfo`, `DocumentListResponse`.
 
@@ -186,6 +190,7 @@ Endpoint: `POST /api/v1/ask`
 - **Hybrid retrieval**: vectors handle paraphrases; BM25 handles exact terms/numbers/names.
 - **Two-stage ranking**: cheap vector/BM25 candidate retrieval + more accurate cross-encoder reranking.
 - **Session-aware follow-ups**: chat history is used for follow-up understanding, but document chunks remain the evidence.
+- **Streaming without changing RAG**: retrieval/reranking happen before the stream; only generation is incremental. The final `done` event keeps the same contract as `/ask`.
 - **Local-first**: Ollama + local Chroma keep data on-machine by default.
 - **Provider abstraction by env vars**: swap Ollama/Hugging Face without changing API shape.
 - **Lazy imports for heavy deps**: avoids import-time failures and keeps lightweight unit tests/CI possible.
@@ -213,7 +218,7 @@ See `.env.example`.
 
 - **Scanned PDF with no text layer**: OCR fallback; clear error if OCR produces nothing/missing deps.
 - **No relevant chunks**: API returns a grounded "not found" response (`grounded=false`, empty sources).
-- **LLM unavailable**: `/ask` returns 503 with provider-specific troubleshooting hint.
+- **LLM unavailable**: `/ask` returns 503; `/ask/stream` emits an `error` SSE event with provider-specific troubleshooting hint.
 - **Legacy/broken Chroma collections**: listing skips bad collections and logs a warning.
 - **Embedding/provider change**: existing vectors may be incompatible; re-index documents.
 - **Chat sessions are local SQLite files**: persisted across restarts, but still no auth/multi-user isolation.
@@ -229,7 +234,6 @@ See `.env.example`.
 ## 11. Known limitations
 
 - No authentication/multi-user isolation.
-- No streaming responses yet.
 - Chat session DB is local SQLite (no auth / multi-user isolation).
 - OCR quality depends on scan quality.
 - Eval is lightweight (sanity checks), not a full benchmark suite.

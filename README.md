@@ -12,6 +12,7 @@ It is built to solve a real problem: **document overload**. Instead of reading l
 - **Citations for verification**: each answer returns source chunks with page/chunk/similarity/rerank/hybrid scores.
 - **Hybrid retrieval**: combines BM25 keyword search + vector semantic search, then reranks with a cross-encoder.
 - **Chat sessions (follow-ups)**: create a session per document so follow-up questions can use recent chat context for retrieval/prompting.
+- **Streaming answers (SSE)**: watch the answer appear token by token in the UI or through `/api/v1/ask/stream`.
 - **Document ingestion**: PDF/TXT/MD upload. PDFs use native extraction first, then OCR fallback for scanned/image-only pages.
 - **Local/private by default**: runs with local ChromaDB and local models (Ollama by default; Hugging Face optional).
 - **Simple interfaces**: web UI at `/`, Swagger docs at `/docs`, JSON API under `/api/v1`.
@@ -27,10 +28,10 @@ FastAPI (app/main.py)
    |-------------------------------|-------------------------------|
    v                               v                               v
 POST /api/v1/upload           POST /api/v1/ask              /api/v1/sessions
-(upload.py)                   (ask.py)                      (sessions.py)
-   |                               |                               |
+(upload.py)                   POST /api/v1/ask/stream        (sessions.py)
+   |                           (ask.py: JSON/SSE)                 |
    v                               v                               v
-Extract text                  Load session history           In-memory chat store
+Extract text                  Load session history           SQLite chat store
 (pdf.py / txt-md decode)      (chat_store.py, optional)      (chat_store.py)
    |                               |
    v                               v
@@ -71,6 +72,8 @@ More detail: `docs/ARCHITECTURE.md` and `docs/LEARNING.md`.
 3. Rerank candidates with a cross-encoder (`question, chunk` pair scoring).
 4. Build a strict prompt: "use only this context; cite sources; say not found if missing".
 5. Generate answer with configured LLM provider.
+   - `/api/v1/ask` waits for the full answer and returns one JSON response.
+   - `/api/v1/ask/stream` forwards tokens as SSE events, then sends the same final JSON.
 6. Return answer + `grounded` + source citations (+ session history when using chat sessions).
 
 ## Tech stack / tools (and why)
@@ -78,6 +81,7 @@ More detail: `docs/ARCHITECTURE.md` and `docs/LEARNING.md`.
 | Tool | Used for | Why it is here |
 |---|---|---|
 | FastAPI | API framework | Typed endpoints, validation, auto docs (`/docs`) |
+| FastAPI `StreamingResponse` + SSE | Streaming answers | Sends incremental tokens and a final JSON event over one HTTP response |
 | Uvicorn | ASGI server | Runs FastAPI locally/dev |
 | Pydantic | Request/response schemas | Validates inputs/outputs (`AskRequest`, `AskResponse`, etc.) |
 | pypdf | PDF text extraction | Fast native extraction for digital PDFs |
@@ -104,7 +108,7 @@ app/
   models.py               # Pydantic schemas
   routers/
     upload.py             # upload/list/delete documents
-    ask.py                # grounded Q&A endpoint (session-aware)
+    ask.py                # grounded Q&A (normal + SSE streaming, session-aware)
     sessions.py           # chat session CRUD endpoints
   services/
     pdf.py                # PDF extraction + OCR fallback
@@ -113,7 +117,7 @@ app/
     retriever.py          # Chroma storage + vector/BM25/hybrid retrieval
     bm25.py               # BM25 keyword scorer
     reranker.py           # cross-encoder reranker
-    chat_store.py         # in-memory chat session store
+    chat_store.py         # SQLite-backed chat session store
   static/
     index.html            # minimal web UI (chat sessions)
 docs/
@@ -194,6 +198,7 @@ Restart the API and **re-index documents** after changing embedding provider/mod
 
 - `POST /api/v1/upload` - upload and index a PDF/TXT/MD file
 - `POST /api/v1/ask` - ask a grounded question about one indexed document (optionally with `session_id`)
+- `POST /api/v1/ask/stream` - same request body, streamed answer as Server-Sent Events
 - `GET /api/v1/documents` - list indexed documents
 - `DELETE /api/v1/documents/{doc_id}` - delete an indexed document
 - `POST /api/v1/sessions` - create a chat session for a document
@@ -219,6 +224,18 @@ Restart the API and **re-index documents** after changing embedding provider/mod
 `retrieval_mode` can be:
 - `hybrid` (default): BM25 + vector fusion
 - `vector`: semantic-only retrieval
+
+### Streaming ask (SSE)
+
+`POST /api/v1/ask/stream` accepts the same JSON body as `/api/v1/ask` and returns
+`text/event-stream`. Event sequence:
+
+- `meta`: request identifiers and source count (retrieval already finished)
+- `token`: incremental answer text
+- `done`: final response with `answer`, `grounded`, `sources`, and `chat_history`
+- `error`: provider/generation failure detail
+
+The web UI uses this endpoint by default; uncheck **Stream answer** to call the plain JSON endpoint.
 
 ## Evaluation
 
@@ -269,6 +286,7 @@ This repo is intentionally built as milestones (branches + commits):
 - Step 12: full documentation/architecture/learning guide
 - Step 13: chat sessions for follow-up questions
 - Step 14: persisted chat sessions (SQLite)
+- Step 15: streaming answers (SSE) + incremental UI
 
 See the full log in `docs/TRACEABILITY.md`.
 
@@ -278,7 +296,7 @@ See the full log in `docs/TRACEABILITY.md`.
 - Small local models (e.g. `tinyllama`) can give weak wording even when retrieval is correct.
 - Chat sessions are stored locally in SQLite (chat_history.db) but are not user-isolated (no auth).
 - No authentication/multi-user isolation yet.
-- No streaming responses yet.
+- Hugging Face streaming uses `TextIteratorStreamer`; unusual pipelines without a tokenizer fall back to a single final chunk.
 - Evaluation is a small sanity set, not a full benchmark.
 - If you change embedding model/provider, you must re-index documents.
 

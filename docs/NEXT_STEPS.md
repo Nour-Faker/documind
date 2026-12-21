@@ -3,13 +3,13 @@
 This roadmap focuses on making DocuMind more useful in the real world and better for learning RAG.
 
 ## Priority 1 - Real user value (recommended next)
-- **Streaming answers** (best next step)
-  - Why: better UX, especially with local models.
-  - Learn: FastAPI streaming responses + incremental UI updates.
-- **Better source UX**
-  - Click-to-expand/copy sources, highlight cited page/chunk, show why this chunk was selected.
+- **Better source UX** (best next step)
+  - Why: citations are the trust layer; users should inspect them quickly.
+  - Learn: progressive disclosure, copy-to-clipboard, highlighting retrieved text.
 - **Session management polish**
   - Rename chat sessions, clear chat, show last updated time in UI.
+- **Streaming controls**
+  - Add stop/regenerate buttons and show token count/latency in the UI.
 
 ## Priority 2 - RAG quality
 - **Stronger evaluation**
@@ -32,17 +32,16 @@ This roadmap focuses on making DocuMind more useful in the real world and better
 - **PII warning / deployment guidance**
 - **Secret hygiene** (keep `.env` local, rotate exposed keys)
 
-## Suggested next implementation (Step 15)
+## Suggested next implementation (Step 16)
 
-**Streaming answers (SSE)**
+**Better source UX (inspectable citations)**
 
 Why this is a strong next step:
-- Local LLM responses can feel slow without streaming
-- Teaches incremental API/UI patterns
-- Improves perceived quality without changing RAG logic
+- Grounded answers are only useful when people can verify them.
+- Current sources are readable but flat; users need faster navigation.
 
 Suggested scope:
-- Add streaming mode for `/ask` (SSE endpoint or `stream=true`)
-- Stream tokens from Ollama; fallback for HF provider
-- Update UI to render partial answer text
-- Keep final grounded answer + citations + session save behavior
+- Click-to-expand/collapse source chunks.
+- Copy source text and jump to the cited page/chunk.
+- Show why a chunk was selected (hybrid/rerank scores explained in plain language).
+- Add tests for any new API/UI-facing metadata.
