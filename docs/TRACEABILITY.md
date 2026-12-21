@@ -24,6 +24,7 @@ This repo is intentionally built step by step so you can follow how a simple RAG
 | 11. Eval dashboard/history | Save eval run history and generate a markdown dashboard for comparisons | `step/11-eval-dashboard-history` | `6dfe88f` | Done |
 | 12. Documentation architecture guide | Document full architecture, tools, logic, and learning path | `step/12-documentation-architecture-guide` | `55d8fae` | Done |
 | 13. Chat history sessions | Add per-document chat sessions for follow-up questions | `step/13-chat-history-sessions` | `8f31980` | Done |
+| 14. Persist chat sessions (SQLite) | Persist chat sessions/messages across restarts with local SQLite | `step/14-persist-sessions-streaming` | _pending_ | In progress |
 
 ## What each step means (learning)
 

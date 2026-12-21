@@ -70,6 +70,7 @@ Open:
 - `POST /api/v1/sessions` with `{ "doc_id": "...", "title": "optional" }`
 - Use returned `session_id` in `/api/v1/ask` to keep follow-up context.
 - `GET /api/v1/sessions?doc_id=...` lists sessions; `GET /api/v1/sessions/{id}` returns messages.
+- Sessions/messages are persisted locally in SQLite (`CHAT_DB_PATH`, default `./chat_history.db`).
 
 
 ### Upload a document
@@ -129,6 +130,7 @@ See `.env.example`.
 - `RERANKER_MODEL`: cross-encoder reranker
 - `CHROMA_PATH`: local Chroma persistence path
 - `OCR_ENABLED`: enable/disable OCR fallback for scanned PDFs
+- `CHAT_DB_PATH`: local SQLite file for chat sessions/messages
 
 If you change the embedding model/provider, re-index your documents.
 
