@@ -1,8 +1,7 @@
-﻿import io
+import io
 import os
 from typing import List, Tuple
 
-import pypdf
 from fastapi import UploadFile
 
 # Minimum characters per page to consider native extraction "good enough".
@@ -13,6 +12,12 @@ MIN_TOTAL_CHARS = 120
 
 def _extract_native_pages(content: bytes) -> Tuple[List[str], int]:
     """Extract text per page using pypdf. Returns (page_texts, page_count)."""
+    try:
+        import pypdf
+    except Exception as e:
+        raise ValueError(
+            "PDF support dependency missing (pypdf). Install it with: pip install pypdf"
+        ) from e
     try:
         pdf = pypdf.PdfReader(io.BytesIO(content))
     except Exception as e:
