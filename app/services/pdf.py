@@ -80,15 +80,14 @@ def _needs_ocr(page_texts: List[str]) -> bool:
     return nonempty == 0
 
 
-async def extract_text(file: UploadFile) -> Tuple[str, int, bool]:
-    """Extract text from a PDF, preserving page boundaries.
+def extract_text_from_bytes(content: bytes, filename: str = "document.pdf") -> Tuple[str, int, bool]:
+    """Extract text from PDF bytes, preserving page boundaries.
 
     Tries native text extraction first (fast, accurate for text PDFs).
     Falls back to OCR for scanned/image-only PDFs.
 
     Returns (full_text, page_count, ocr_used).
     """
-    content = await file.read()
     if not content:
         raise ValueError("The uploaded file is empty.")
 
@@ -136,6 +135,12 @@ async def extract_text(file: UploadFile) -> Tuple[str, int, bool]:
         )
 
     if used_ocr:
-        print(f"[pdf] OCR fallback used for {file.filename}")
+        print(f"[pdf] OCR fallback used for {filename}")
 
     return "\n\n".join(page_blocks), page_count, used_ocr
+
+
+async def extract_text(file: UploadFile) -> Tuple[str, int, bool]:
+    """Backward-compatible UploadFile wrapper."""
+    content = await file.read()
+    return extract_text_from_bytes(content, filename=file.filename or "document.pdf")

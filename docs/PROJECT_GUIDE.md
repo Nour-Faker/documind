@@ -67,6 +67,10 @@ Open:
 
 ## 4) How to use the API
 
+### Open original source file
+- `GET /api/v1/documents/{doc_id}/file` serves the original uploaded PDF/TXT/MD.
+- PDF citations in the UI open this endpoint with `#page=<n>` to jump to the cited page.
+
 ### Chat sessions (follow-up questions)
 - `POST /api/v1/sessions` with `{ "doc_id": "...", "title": "optional" }`
 - Use returned `session_id` in `/api/v1/ask` or `/api/v1/ask/stream` to keep follow-up context.
@@ -144,6 +148,8 @@ See `.env.example`.
 - `CHROMA_PATH`: local Chroma persistence path
 - `OCR_ENABLED`: enable/disable OCR fallback for scanned PDFs
 - `CHAT_DB_PATH`: local SQLite file for chat sessions/messages
+- `UPLOADS_DIR`: local folder for original uploaded files
+- `MAX_UPLOAD_MB`: max upload size in MB
 
 If you change the embedding model/provider, re-index your documents.
 

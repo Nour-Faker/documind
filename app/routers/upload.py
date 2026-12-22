@@ -1,8 +1,18 @@
-﻿from fastapi import APIRouter, File, HTTPException, UploadFile
+from uuid import uuid4
+
+from fastapi import APIRouter, File, HTTPException, UploadFile
+from fastapi.responses import FileResponse
 
 from app.models import DocumentInfo, DocumentListResponse, UploadResponse
 from app.services.chunker import chunk_text
-from app.services.pdf import extract_text
+from app.services.file_store import (
+    content_type_for,
+    delete_upload,
+    find_upload,
+    max_upload_bytes,
+    save_upload,
+)
+from app.services.pdf import extract_text_from_bytes
 from app.services.retriever import delete_collection, list_documents, store_chunks
 
 router = APIRouter()
@@ -24,13 +34,22 @@ async def upload_pdf(file: UploadFile = File(...)):
     if not (lower.endswith(".pdf") or lower.endswith(".txt") or lower.endswith(".md")):
         raise HTTPException(status_code=400, detail="Only PDF, TXT, and MD files are supported.")
 
+    content = await file.read()
+    if not content:
+        raise HTTPException(status_code=422, detail="The uploaded file is empty.")
+    size_limit = max_upload_bytes()
+    if len(content) > size_limit:
+        mb = len(content) / (1024 * 1024)
+        limit_mb = size_limit / (1024 * 1024)
+        raise HTTPException(
+            status_code=413,
+            detail=f"File is too large ({mb:.2f} MB). Maximum allowed size is {limit_mb:.2f} MB.",
+        )
+
     try:
         if lower.endswith(".pdf"):
-            text, page_count, ocr_used = await extract_text(file)
+            text, page_count, ocr_used = extract_text_from_bytes(content, filename=filename)
         else:
-            content = await file.read()
-            if not content:
-                raise ValueError("The uploaded file is empty.")
             text = _decode_text_upload(content).strip()
             if not text:
                 raise ValueError("The uploaded text file is empty.")
@@ -43,9 +62,16 @@ async def upload_pdf(file: UploadFile = File(...)):
     if not chunks:
         raise HTTPException(status_code=422, detail="No usable text chunks could be extracted from this file.")
 
-    import uuid
-    doc_id = str(uuid.uuid4())
-    stored = store_chunks(doc_id, chunks, source_filename=filename)
+    doc_id = str(uuid4())
+    try:
+        save_upload(doc_id, filename, content)
+        stored = store_chunks(doc_id, chunks, source_filename=filename)
+    except ValueError as e:
+        delete_upload(doc_id)
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception:
+        delete_upload(doc_id)
+        raise
 
     print(f"[upload] {filename}: pages={page_count} chars={len(text)} chunks={stored} ocr={ocr_used} doc_id={doc_id}")
 
@@ -64,9 +90,23 @@ def get_documents():
     return DocumentListResponse(documents=[DocumentInfo(**d) for d in list_documents()])
 
 
+@router.get("/documents/{doc_id}/file")
+def get_document_file(doc_id: str):
+    path = find_upload(doc_id)
+    if not path:
+        raise HTTPException(status_code=404, detail="Original file not found for this document.")
+    return FileResponse(
+        path=path,
+        media_type=content_type_for(path),
+        filename=path.name,
+        content_disposition_type="inline",
+    )
+
+
 @router.delete("/documents/{doc_id}")
 def remove_document(doc_id: str):
     deleted = delete_collection(doc_id)
-    if not deleted:
+    file_deleted = delete_upload(doc_id)
+    if not deleted and not file_deleted:
         raise HTTPException(status_code=404, detail="Document not found.")
     return {"status": "deleted", "doc_id": doc_id}
