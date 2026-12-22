@@ -3,13 +3,13 @@
 This roadmap focuses on making DocuMind more useful in the real world and better for learning RAG.
 
 ## Priority 1 - Real user value (recommended next)
-- **Open the cited page in a PDF viewer** (best next step)
-  - Why: citations are clickable inside the UI, but users still cannot see the original page.
-  - Learn: storing uploaded files, deep-linking with page fragments, safe file serving.
-- **Streaming controls**
-  - Add stop/regenerate buttons and show token count/latency in the UI.
+- **Streaming controls** (best next step)
+  - Why: long local generations need a way to stop/regenerate and show progress.
+  - Learn: SSE cancellation, AbortController, UI state, latency/token metrics.
 - **Session list polish**
   - Show last-updated time and sort sessions by recency.
+- **Document metadata view**
+  - Show upload time, file type, OCR used, and original-file availability.
 
 ## Priority 2 - RAG quality
 - **Stronger evaluation**
@@ -27,21 +27,21 @@ This roadmap focuses on making DocuMind more useful in the real world and better
 - **Observability**: structured logs + timing per stage (extract/chunk/embed/retrieve/rerank/generate)
 
 ## Priority 4 - Safety and polish
-- **Upload limits** (size/pages) and clearer error messages
+- **Upload limits** (size/pages) and clearer error messages (partially done: file size limit)
 - **Rate limiting / abuse protection**
 - **PII warning / deployment guidance**
 - **Secret hygiene** (keep `.env` local, rotate exposed keys)
 
-## Suggested next implementation (Step 18)
+## Suggested next implementation (Step 19)
 
-**Open the cited page in a PDF viewer**
+**Streaming controls (stop + regenerate + timing)**
 
 Why this is a strong next step:
-- Citation-to-evidence navigation already works; the missing piece is the original document page.
-- It completes the verification loop: answer -> source chunk -> original page.
+- Streaming exists, but users cannot cancel a slow answer or retry it.
+- It makes the UX feel responsive and teaches real-world SSE/client control.
 
 Suggested scope:
-- Persist uploaded files to a local uploads directory keyed by `doc_id` (with size limits).
-- Add an endpoint to stream the original file for a document.
-- Extend source cards with an "Open page" link using a PDF viewer page fragment.
-- Add tests for file storage/serving and keep TXT/MD sources text-only.
+- Add a Stop button that aborts the fetch stream (`AbortController`).
+- Add Regenerate/retry for the last question.
+- Show elapsed time and token/chunk count in the UI.
+- Keep the final `done` response contract unchanged.

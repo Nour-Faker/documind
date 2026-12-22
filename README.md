@@ -13,8 +13,8 @@ It is built to solve a real problem: **document overload**. Instead of reading l
 - **Hybrid retrieval**: combines BM25 keyword search + vector semantic search, then reranks with a cross-encoder.
 - **Chat sessions (follow-ups)**: create a session per document so follow-up questions can use recent chat context for retrieval/prompting; rename or clear chats as needed.
 - **Streaming answers (SSE)**: watch the answer appear token by token in the UI or through `/api/v1/ask/stream`.
-- **Inspectable citations**: expand/copy source chunks, click citations to jump to evidence, and read why each chunk was selected.
-- **Document ingestion**: PDF/TXT/MD upload. PDFs use native extraction first, then OCR fallback for scanned/image-only pages.
+- **Inspectable citations**: expand/copy source chunks, click citations to jump to evidence, read why each chunk was selected, and open the original PDF page.
+- **Document ingestion**: PDF/TXT/MD upload. PDFs use native extraction first, then OCR fallback for scanned/image-only pages. Original files are stored locally so citations can link back to the source page.
 - **Local/private by default**: runs with local ChromaDB and local models (Ollama by default; Hugging Face optional).
 - **Simple interfaces**: web UI at `/`, Swagger docs at `/docs`, JSON API under `/api/v1`.
 - **Traceable project**: built in milestone steps/branches (see `docs/TRACEABILITY.md`).
@@ -50,7 +50,7 @@ Store in ChromaDB ----------> Rerank top candidates
                                    v
                               Build grounded prompt + call LLM
                               -> answer + citations + grounded flag
-                              -> click citation -> expandable source card
+                              -> click citation -> source card / original PDF page
 ```
 
 More detail: `docs/ARCHITECTURE.md` and `docs/LEARNING.md`.
@@ -116,6 +116,7 @@ app/
     sessions.py           # chat session CRUD + rename/clear endpoints
   services/
     pdf.py                # PDF extraction + OCR fallback
+    file_store.py         # local original-file storage for citation links
     chunker.py            # page-aware chunking
     embedder.py           # embeddings (Ollama/HF)
     retriever.py          # Chroma storage + vector/BM25/hybrid retrieval
@@ -186,6 +187,8 @@ Copy `.env.example` to `.env` as needed.
 | `CHROMA_PATH` | `./chroma_db` | Chroma persistence directory |
 | `OCR_ENABLED` | `true` | PDF OCR fallback on/off |
 | `CHAT_DB_PATH` | `./chat_history.db` | SQLite file for chat sessions/messages |
+| `UPLOADS_DIR` | `./uploads` | Local storage for original uploaded files (used by citation links) |
+| `MAX_UPLOAD_MB` | `25` | Max upload size in MB |
 
 ### Switch to Hugging Face (optional)
 
@@ -204,7 +207,8 @@ Restart the API and **re-index documents** after changing embedding provider/mod
 - `POST /api/v1/ask` - ask a grounded question about one indexed document (optionally with `session_id`)
 - `POST /api/v1/ask/stream` - same request body, streamed answer as Server-Sent Events
 - `GET /api/v1/documents` - list indexed documents
-- `DELETE /api/v1/documents/{doc_id}` - delete an indexed document
+- `GET /api/v1/documents/{doc_id}/file` - open/download the original uploaded file (PDF page links use this)
+- `DELETE /api/v1/documents/{doc_id}` - delete an indexed document and its stored file
 - `POST /api/v1/sessions` - create a chat session for a document
 - `GET /api/v1/sessions?doc_id=...` - list chat sessions (optionally filter by document)
 - `GET /api/v1/sessions/{session_id}` - get session details/messages
@@ -307,6 +311,7 @@ This repo is intentionally built as milestones (branches + commits):
 - Step 15: streaming answers (SSE) + incremental UI
 - Step 16: inspectable citations + explainable source selection
 - Step 17: session management polish (rename + clear chat)
+- Step 18: original file storage + open cited PDF page
 
 See the full log in `docs/TRACEABILITY.md`.
 

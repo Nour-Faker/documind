@@ -79,10 +79,10 @@ It is intentionally local-first and explicit (no black-box RAG framework orchest
 | Component | File(s) | Responsibility |
 |---|---|---|
 | API entrypoint | `app/main.py` | Creates FastAPI app, mounts routers under `/api/v1`, serves UI at `/`, exposes `/health` and `/debug/{doc_id}`. |
-| Upload router | `app/routers/upload.py` | Accepts PDF/TXT/MD uploads, orchestrates indexing, lists/deletes indexed documents. |
+| Upload router | `app/routers/upload.py` | Accepts PDF/TXT/MD uploads, stores original files locally, orchestrates indexing, serves/deletes original files. |
 | Ask router | `app/routers/ask.py` | Validates question request, loads session history (optional), retrieves+ranks context, builds grounded prompt, calls LLM, returns answer/citations via JSON (`/ask`) or SSE (`/ask/stream`). |
 | Sessions router | `app/routers/sessions.py` | Creates/lists/reads/renames/deletes chat sessions and clears messages for follow-up questions. |
-| PDF/text extraction | `app/services/pdf.py` | Extracts PDF text page-by-page; detects scanned/empty pages and falls back to OCR. |
+| PDF/text extraction | `app/services/pdf.py` | Extracts PDF text page-by-page from bytes/file; detects scanned/empty pages and falls back to OCR. |
 | Chunking | `app/services/chunker.py` | Splits text into overlapping chunks; preserves page provenance (`[[PAGE N]]` markers). |
 | Embeddings | `app/services/embedder.py` | Converts text to vectors. Provider-swappable (`ollama` or `huggingface`), lazy imports. |
 | Retrieval/storage | `app/services/retriever.py` | Stores chunks+embeddings in Chroma; performs vector, BM25, or hybrid retrieval; lists/deletes docs. |
@@ -90,7 +90,7 @@ It is intentionally local-first and explicit (no black-box RAG framework orchest
 | Reranker | `app/services/reranker.py` | Cross-encoder reranks candidate chunks by (question, chunk) relevance. |
 | Chat store | `app/services/chat_store.py` | SQLite-backed per-document chat sessions/messages for follow-up context, with rename and clear-messages operations. |
 | Schemas | `app/models.py` | Pydantic request/response contracts and API validation. |
-| Web UI | `app/static/index.html` | Static UI for upload/list/ask/delete, chat sessions (create/rename/clear/delete), streaming answers, and expandable/copyable source evidence. |
+| Web UI | `app/static/index.html` | Static UI for upload/list/ask/delete, chat sessions (create/rename/clear/delete), streaming answers, and inspectable sources with original-file links. |
 | Evaluation | `eval/run_eval.py`, `eval/gold_clinic.json`, `eval/make_dashboard.py` | Runs API-level eval cases, saves reports/history, generates markdown dashboard. |
 | Tests/CI | `tests/*`, `.github/workflows/ci.yml` | Unit tests for core retrieval/chunking/chat logic; CI runs pytest on push/PR. |
 
@@ -215,6 +215,10 @@ See `.env.example`.
 | `CHROMA_PATH` | `./chroma_db` | Chroma persistence path |
 | `OCR_ENABLED` | `true` | Enable OCR fallback for scanned PDFs |
 | `CHAT_DB_PATH` | `./chat_history.db` | SQLite file for persisted chat sessions/messages |
+| `UPLOADS_DIR` | `./uploads` | Local storage for original uploaded files |
+| `MAX_UPLOAD_MB` | `25` | Upload size limit (MB) |
+| `UPLOADS_DIR` | `./uploads` | Local storage for original uploaded files |
+| `MAX_UPLOAD_MB` | `25` | Upload size limit (MB) |
 
 ## 9. Failure modes and safeguards
 
@@ -241,3 +245,5 @@ See `.env.example`.
 - Eval is lightweight (sanity checks), not a full benchmark suite.
 - Small local models may produce weaker answers even when retrieval is correct.
 - Document metadata is inferred from Chroma metadata (no separate metadata DB).
+- Original files are stored locally in `UPLOADS_DIR` (no per-user isolation). Documents indexed before Step 18 may not have a stored original file.
+- Original files are stored locally in `UPLOADS_DIR` (no per-user isolation); docs indexed before Step 18 have no stored original file.

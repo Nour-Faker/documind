@@ -28,6 +28,7 @@ This repo is intentionally built step by step so you can follow how a simple RAG
 | 15. Streaming answers (SSE) | Stream answer tokens via `/ask/stream`, render partial answers in the UI, keep final grounded+citations contract | `step/15-streaming-answers` | `ba19ba1` | Done |
 | 16. Better source UX | Expandable/copyable source chunks, clickable citations, and plain-language source selection explanations | `step/16-source-ux` | `594f76a` | Done |
 | 17. Session management polish | Rename chat sessions and clear messages while keeping the session | `step/17-session-management` | `397cc6e` | Done |
+| 18. Open cited PDF page | Store original uploads locally and link source cards to the original file/page | `step/18-pdf-page-viewer` | _pending_ | In progress |
 
 ## What each step means (learning)
 
@@ -109,6 +110,11 @@ This repo is intentionally built step by step so you can follow how a simple RAG
 **Human problem:** long-lived chats need readable names and a way to start over without deleting the session.
 **RAG/engineering concepts:** session metadata mutation, destructive-action safety (clear vs delete), DB-backed state refresh.
 **Key additions:** `PATCH /sessions/{id}` rename, `DELETE /sessions/{id}/messages` clear, UI buttons, store/router tests.
+
+### Step 18 - Open cited PDF page
+**Human problem:** users need to verify an answer in the original document, not just the extracted chunk.
+**RAG/engineering concepts:** original-file storage, safe file serving, citation deep links (`#page=n`), upload size limits.
+**Key additions:** `app/services/file_store.py`, `UPLOADS_DIR`/`MAX_UPLOAD_MB`, `GET /documents/{doc_id}/file`, UI "Open page" links, file-store tests.
 
 ## Branch / milestone convention
 

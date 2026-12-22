@@ -76,7 +76,7 @@ Code path:
 
 ## Runtime / API
 - **Python**: project runtime.
-- **FastAPI** (`app/main.py`, routers): defines HTTP endpoints, request validation, and OpenAPI docs.
+- **FastAPI** (`app/main.py`, routers): defines HTTP endpoints, request validation, OpenAPI docs, and file responses for original uploads.
 - **FastAPI `StreamingResponse` + Server-Sent Events** (`app/routers/ask.py`): sends incremental answer tokens followed by one final JSON-style event.
 - **Uvicorn**: ASGI server used to run FastAPI (`uvicorn app.main:app --reload`).
 - **Pydantic** (`app/models.py`): schema validation for requests/responses (e.g. `top_k` bounds, allowed `retrieval_mode`, source explanation fields).
@@ -200,7 +200,8 @@ Main endpoints:
 - `DELETE /api/v1/sessions/{session_id}/messages` -> clear messages, keep the session
 - `DELETE /api/v1/sessions/{session_id}` -> delete chat session
 - `GET /api/v1/documents` -> list indexed docs
-- `DELETE /api/v1/documents/{doc_id}` -> delete indexed doc
+- `GET /api/v1/documents/{doc_id}/file` -> open/download the original uploaded file
+- `DELETE /api/v1/documents/{doc_id}` -> delete indexed doc + stored original file
 - `GET /health` -> config/provider status
 - `GET /debug/{doc_id}` -> inspect stored chunks (dev)
 
@@ -254,7 +255,7 @@ This is a lightweight sanity eval, useful for regression checks and learning.
 
 ## 10. Good next improvements
 
-- More source UX (open the cited PDF page in a viewer)
+- Streaming controls (stop/regenerate, latency)
 - Better eval metrics (faithfulness/relevance scoring, more cases)
 - Auth + multi-user document isolation
 - Metadata DB for documents/users
