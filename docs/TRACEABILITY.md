@@ -28,7 +28,7 @@ This repo is intentionally built step by step so you can follow how a simple RAG
 | 15. Streaming answers (SSE) | Stream answer tokens via `/ask/stream`, render partial answers in the UI, keep final grounded+citations contract | `step/15-streaming-answers` | `ba19ba1` | Done |
 | 16. Better source UX | Expandable/copyable source chunks, clickable citations, and plain-language source selection explanations | `step/16-source-ux` | `594f76a` | Done |
 | 17. Session management polish | Rename chat sessions and clear messages while keeping the session | `step/17-session-management` | `397cc6e` | Done |
-| 18. Open cited PDF page | Store original uploads locally and link source cards to the original file/page | `step/18-pdf-page-viewer` | _pending_ | In progress |
+| 18. Open cited PDF page | Store original uploads locally and link source cards to the original file/page | `step/18-pdf-page-viewer` | `dd5b075` | Done |
 
 ## What each step means (learning)
 
