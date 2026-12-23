@@ -95,6 +95,8 @@
           <div>
             <label for="sessionId">Chat session</label>
             <select id="sessionId"><option value="">No session (single question)</option></select>
+            <div style="height:6px"></div>
+            <input id="sessionFilter" type="text" placeholder="Filter sessions by title..." />
           </div>
           <div style="flex:0 0 auto; align-self:end; display:flex; gap:6px;">
             <button id="newSessionBtn" class="secondary mini" style="width:auto;">New</button>
@@ -186,6 +188,7 @@ let askInFlight = false;
 let askTimer = null;
 let askStartedAt = 0;
 let askMetricExtra = 'working...';
+let sessionsCache = [];
 
 function setStatus(el, msg, kind) {
   el.textContent = msg || '';
@@ -455,7 +458,35 @@ function renderChat(messages) {
   chatEl.scrollTop = chatEl.scrollHeight;
 }
 
+function formatSessionMeta(s) {
+  const count = s.message_count ?? 0;
+  const when = s.updated_at ? new Date(s.updated_at).toLocaleString() : '';
+  return when ? `${count} msgs ? ${when}` : `${count} msgs`;
+}
+
+function renderSessionOptions(preferredSessionId) {
+  const filter = ($('sessionFilter').value || '').trim().toLowerCase();
+  const current = preferredSessionId ?? sessionSelect.value;
+  sessionSelect.innerHTML = '<option value="">No session (single question)</option>';
+  const items = sessionsCache
+    .filter(s => !filter || (s.title || '').toLowerCase().includes(filter))
+    .sort((a, b) => String(b.updated_at || '').localeCompare(String(a.updated_at || '')));
+  for (const s of items) {
+    const opt = document.createElement('option');
+    opt.value = s.session_id;
+    opt.textContent = `${s.title} (${formatSessionMeta(s)})`;
+    if (current && s.session_id === current) opt.selected = true;
+    sessionSelect.appendChild(opt);
+  }
+  if (current && !items.some(s => s.session_id === current)) {
+    sessionSelect.value = '';
+  }
+  return items;
+}
+
 async function loadSessions(docId, preferredSessionId) {
+  sessionsCache = [];
+  $('sessionFilter').value = $('sessionFilter').value || '';
   sessionSelect.innerHTML = '<option value="">No session (single question)</option>';
   if (!docId) {
     renderChat([]);
@@ -464,14 +495,8 @@ async function loadSessions(docId, preferredSessionId) {
   try {
     const res = await fetch('/api/v1/sessions?doc_id=' + encodeURIComponent(docId));
     const data = await res.json();
-    const sessions = data.sessions || [];
-    for (const s of sessions) {
-      const opt = document.createElement('option');
-      opt.value = s.session_id;
-      opt.textContent = `${s.title} (${s.message_count} msgs)`;
-      if (preferredSessionId && s.session_id === preferredSessionId) opt.selected = true;
-      sessionSelect.appendChild(opt);
-    }
+    sessionsCache = data.sessions || [];
+    renderSessionOptions(preferredSessionId);
     if (sessionSelect.value) {
       await loadSessionDetail(sessionSelect.value);
     } else {
@@ -489,7 +514,8 @@ async function loadSessionDetail(sessionId) {
     const data = await res.json();
     if (!res.ok) throw new Error(data.detail || 'Failed to load session');
     renderChat(data.messages || []);
-    setStatus(sessionStatus, `Session loaded: ${data.title}`, 'ok');
+    const when = data.updated_at ? new Date(data.updated_at).toLocaleString() : '';
+    setStatus(sessionStatus, when ? `Session loaded: ${data.title} (updated ${when})` : `Session loaded: ${data.title}`, 'ok');
   } catch (e) {
     setStatus(sessionStatus, 'Could not load session: ' + e.message, 'err');
   }
@@ -536,8 +562,15 @@ async function deleteDoc(docId) {
   await loadDocs(docSelect.value === docId ? null : docSelect.value);
 }
 
-docSelect.onchange = async () => { await loadSessions(docSelect.value); };
+docSelect.onchange = async () => { $('sessionFilter').value = ''; await loadSessions(docSelect.value); };
 sessionSelect.onchange = async () => { await loadSessionDetail(sessionSelect.value); };
+$('sessionFilter').addEventListener('input', async () => {
+  const prev = sessionSelect.value;
+  renderSessionOptions(prev);
+  if (sessionSelect.value !== prev) {
+    await loadSessionDetail(sessionSelect.value);
+  }
+});
 
 $('newSessionBtn').onclick = async () => {
   const docId = docSelect.value;
