@@ -75,7 +75,8 @@ Open:
 - `POST /api/v1/sessions` with `{ "doc_id": "...", "title": "optional" }`
 - Use returned `session_id` in `/api/v1/ask` or `/api/v1/ask/stream` to keep follow-up context.
 - `GET /api/v1/sessions?doc_id=...` lists sessions (most recently updated first); `GET /api/v1/sessions/{id}` returns messages.
-- The web UI shows session update time and can filter sessions by title.
+- The web UI shows session update time, session-document association, and can filter sessions by title.
+- Switching documents clears a selected chat session if it belongs to another document; the API also rejects mismatched `session_id`/`doc_id` with HTTP 400.
 - `PATCH /api/v1/sessions/{id}` with `{ "title": "New name" }` renames a session.
 - `DELETE /api/v1/sessions/{id}/messages` clears chat history but keeps the session and its title.
 - Sessions/messages are persisted locally in SQLite (`CHAT_DB_PATH`, default `./chat_history.db`).

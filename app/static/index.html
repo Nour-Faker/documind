@@ -103,6 +103,7 @@
             <select id="sessionId"><option value="">No session (single question)</option></select>
             <div style="height:6px"></div>
             <input id="sessionFilter" type="text" placeholder="Filter sessions by title..." />
+            <div id="sessionDocHint" class="muted" style="margin-top:6px;"></div>
           </div>
           <div style="flex:0 0 auto; align-self:end; display:flex; gap:6px;">
             <button id="newSessionBtn" class="secondary mini" style="width:auto;">New</button>
@@ -210,6 +211,7 @@ let lastAnswerText = '';
 let lastAnswerData = null;
 let lastAnswerQuestion = '';
 const docDetailPanels = {};
+let docsCache = [];
 
 function setStatus(el, msg, kind) {
   el.textContent = msg || '';
@@ -486,11 +488,40 @@ function formatSessionMeta(s) {
   return when ? `${count} msgs \u2022 ${when}` : `${count} msgs`;
 }
 
-function renderSessionOptions(preferredSessionId) {
+function docLabel(docId) {
+  const doc = docsCache.find(d => d.doc_id === docId);
+  return doc ? doc.filename : String(docId || 'unknown').slice(0, 12);
+}
+
+function updateSessionDocHint() {
+  const hint = $('sessionDocHint');
+  const sid = sessionSelect.value;
+  if (!sid) {
+    hint.className = 'muted';
+    hint.textContent = 'No session selected (single question).';
+    return;
+  }
+  const session = sessionsCache.find(s => s.session_id === sid);
+  if (!session) {
+    hint.className = 'status err';
+    hint.textContent = 'Selected session is not available for this document.';
+    return;
+  }
+  if (docSelect.value && session.doc_id && session.doc_id !== docSelect.value) {
+    hint.className = 'status err';
+    hint.textContent = `Session "${session.title}" belongs to ${docLabel(session.doc_id)}, not the selected document. It will be cleared before asking.`;
+    return;
+  }
+  hint.className = 'muted';
+  hint.textContent = `Session belongs to: ${docLabel(session.doc_id || docSelect.value)}`;
+}
+
+function renderSessionOptions(preferredSessionId, docId) {
   const filter = ($('sessionFilter').value || '').trim().toLowerCase();
   const current = preferredSessionId ?? sessionSelect.value;
   sessionSelect.innerHTML = '<option value="">No session (single question)</option>';
   const items = sessionsCache
+    .filter(s => (!docId || !s.doc_id || s.doc_id === docId))
     .filter(s => !filter || (s.title || '').toLowerCase().includes(filter))
     .sort((a, b) => String(b.updated_at || '').localeCompare(String(a.updated_at || '')));
   for (const s of items) {
@@ -503,6 +534,7 @@ function renderSessionOptions(preferredSessionId) {
   if (current && !items.some(s => s.session_id === current)) {
     sessionSelect.value = '';
   }
+  updateSessionDocHint();
   return items;
 }
 
@@ -510,6 +542,7 @@ async function loadSessions(docId, preferredSessionId) {
   sessionsCache = [];
   $('sessionFilter').value = $('sessionFilter').value || '';
   sessionSelect.innerHTML = '<option value="">No session (single question)</option>';
+  updateSessionDocHint();
   if (!docId) {
     renderChat([]);
     return;
@@ -518,7 +551,7 @@ async function loadSessions(docId, preferredSessionId) {
     const res = await fetch('/api/v1/sessions?doc_id=' + encodeURIComponent(docId));
     const data = await res.json();
     sessionsCache = data.sessions || [];
-    renderSessionOptions(preferredSessionId);
+    renderSessionOptions(preferredSessionId, docId);
     if (sessionSelect.value) {
       await loadSessionDetail(sessionSelect.value);
     } else {
@@ -530,14 +563,30 @@ async function loadSessions(docId, preferredSessionId) {
 }
 
 async function loadSessionDetail(sessionId) {
-  if (!sessionId) { renderChat([]); return; }
+  if (!sessionId) { renderChat([]); updateSessionDocHint(); return; }
+  const known = sessionsCache.find(s => s.session_id === sessionId);
+  if (known && docSelect.value && known.doc_id && known.doc_id !== docSelect.value) {
+    sessionSelect.value = '';
+    renderChat([]);
+    updateSessionDocHint();
+    setStatus(sessionStatus, 'Session belongs to a different document; cleared.', 'err');
+    return;
+  }
   try {
     const res = await fetch('/api/v1/sessions/' + encodeURIComponent(sessionId));
     const data = await res.json();
     if (!res.ok) throw new Error(data.detail || 'Failed to load session');
+    if (data.doc_id && docSelect.value && data.doc_id !== docSelect.value) {
+      sessionSelect.value = '';
+      renderChat([]);
+      updateSessionDocHint();
+      setStatus(sessionStatus, 'Session belongs to a different document; cleared.', 'err');
+      return;
+    }
     renderChat(data.messages || []);
     const when = data.updated_at ? new Date(data.updated_at).toLocaleString() : '';
     setStatus(sessionStatus, when ? `Session loaded: ${data.title} (updated ${when})` : `Session loaded: ${data.title}`, 'ok');
+    updateSessionDocHint();
   } catch (e) {
     setStatus(sessionStatus, 'Could not load session: ' + e.message, 'err');
   }
@@ -611,6 +660,7 @@ async function loadDocs(selectId) {
     const res = await fetch('/api/v1/documents');
     const data = await res.json();
     const docs = data.documents || [];
+    docsCache = docs;
     docsEl.innerHTML = docs.length ? '' : '<div class="muted">No documents indexed yet.</div>';
     docSelect.innerHTML = docs.length ? '' : '<option value="">Upload a document first.</option>';
     for (const d of docs) {
@@ -645,6 +695,7 @@ async function loadDocs(selectId) {
     docsEl.querySelectorAll('[data-details]').forEach(btn => btn.onclick = () => toggleDocDetail(btn.dataset.details, btn));
     docsEl.querySelectorAll('[data-del]').forEach(btn => btn.onclick = () => deleteDoc(btn.dataset.del));
     await loadSessions(docSelect.value, sessionSelect.value);
+    updateSessionDocHint();
   } catch (e) {
     docsEl.innerHTML = '<div class="muted">Could not load documents.</div>';
   }
@@ -656,11 +707,18 @@ async function deleteDoc(docId) {
   await loadDocs(docSelect.value === docId ? null : docSelect.value);
 }
 
-docSelect.onchange = async () => { $('sessionFilter').value = ''; await loadSessions(docSelect.value); };
+docSelect.onchange = async () => {
+  const hadSession = !!sessionSelect.value;
+  $('sessionFilter').value = '';
+  await loadSessions(docSelect.value);
+  if (hadSession && !sessionSelect.value) {
+    setStatus(sessionStatus, 'Document changed: previous chat session cleared to avoid mixing context.', 'ok');
+  }
+};
 sessionSelect.onchange = async () => { await loadSessionDetail(sessionSelect.value); };
 $('sessionFilter').addEventListener('input', async () => {
   const prev = sessionSelect.value;
-  renderSessionOptions(prev);
+  renderSessionOptions(prev, docSelect.value);
   if (sessionSelect.value !== prev) {
     await loadSessionDetail(sessionSelect.value);
   }
@@ -760,6 +818,16 @@ async function runAsk(questionOverride) {
   const question = (questionOverride ?? $('question').value).trim();
   if (!docId) { setStatus(askStatus, 'Select a document first.', 'err'); return; }
   if (!question) { setStatus(askStatus, 'Type a question.', 'err'); return; }
+
+  if (sessionSelect.value) {
+    const session = sessionsCache.find(s => s.session_id === sessionSelect.value);
+    if (!session || (session.doc_id && session.doc_id !== docId)) {
+      const wrongDoc = session ? docLabel(session.doc_id) : 'another document';
+      sessionSelect.value = '';
+      updateSessionDocHint();
+      setStatus(sessionStatus, `Session belongs to ${wrongDoc}; cleared before asking.`, 'err');
+    }
+  }
 
   const btn = $('askBtn');
   const stopBtn = $('stopAskBtn');
