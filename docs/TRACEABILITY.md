@@ -35,6 +35,7 @@ This repo is intentionally built step by step so you can follow how a simple RAG
 | 22. Streaming UX polish | Improve streaming usability with copy, auto-scroll, and clearer partial/stopped state | `step/22-streaming-ux-polish` | `c902e36` | Done |
 | 23. Answer export | Copy/download latest answer as Markdown with citations | `step/23-answer-export` | `3ce3624` | Done |
 | 24. Document detail panel | Expandable per-document metadata + chunk preview panel with original-file link | `step/24-document-detail-panel` | `3e265bd` | Done |
+| 25. Multi-document chat selection guardrails | Show session doc association and clear mismatched sessions on doc switch/ask | `step/25-chat-doc-guardrails` | `869fd05` | Done |
 
 ## What each step means (learning)
 
@@ -151,6 +152,11 @@ This repo is intentionally built step by step so you can follow how a simple RAG
 **Human problem:** users need to inspect what was actually indexed before trusting an answer.
 **RAG/engineering concepts:** chunk-level introspection, detail endpoints, preview/limit design.
 **Key additions:** `GET /documents/{doc_id}/details` (`DocumentDetail`, `DocumentChunkPreview`), `get_document_detail()` service, expandable Details panel in document cards, tests.
+
+### Step 25 - Multi-document chat selection guardrails
+**Human problem:** switching documents with an active chat could mix one document's session with another document's questions.
+**RAG/engineering concepts:** request validation, UI state consistency, defensive clearing of stale context.
+**Key additions:** session-document hint in UI, auto-clear mismatched session on doc switch/ask, API mismatch test; no API contract change.
 
 ## Branch / milestone convention
 

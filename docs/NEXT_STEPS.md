@@ -3,14 +3,14 @@
 This roadmap focuses on making DocuMind more useful in the real world and better for learning RAG.
 
 ## Priority 1 - Real user value (recommended next)
-- **Multi-document chat selection guardrails** (best next step)
-  - Why: users can accidentally mix a chat session from one document with another document's question.
-  - Learn: UI state consistency, explicit validation.
-  - Scope: clear or warn when switching docs with an active session; show doc association on sessions.
-- **Drag-and-drop upload**
-  - Make uploading feel faster and more natural.
+- **Drag-and-drop upload** (best next step)
+  - Why: uploading is the first action in the app and should feel effortless.
+  - Learn: browser drag/drop events, file validation, feedback states.
+  - Scope: drop zone on the upload card, reuse existing upload logic, clear status.
 - **Upload progress / ingestion feedback**
   - Show step-by-step extraction/OCR/embedding status during upload.
+- **Session export**
+  - Copy/download an entire chat session as Markdown.
 
 ## Priority 2 - RAG quality
 - **Stronger evaluation**
@@ -33,15 +33,16 @@ This roadmap focuses on making DocuMind more useful in the real world and better
 - **PII warning / deployment guidance**
 - **Secret hygiene** (keep `.env` local, rotate exposed keys)
 
-## Suggested next implementation (Step 25)
+## Suggested next implementation (Step 26)
 
-**Multi-document chat selection guardrails**
+**Drag-and-drop upload**
 
 Why this is a strong next step:
-- Sessions are scoped to a document in the API, but the UI can silently switch documents while keeping a stale session selection.
-- Small, high-value fix that prevents confusing cross-document answers.
+- Small, self-contained UI improvement with immediate user value.
+- Reuses existing `/api/v1/upload` endpoint and validation; no API change needed.
 
 Suggested scope:
-- Show each session's document association (or only allow sessions matching the selected doc).
-- When switching documents, automatically clear/confirm mismatched session selection.
-- Optionally include `doc_id` in the session status and warn on ask if a mismatch is detected.
+- Add a drop zone to the upload card with highlight on drag-over.
+- Accept a single PDF/TXT/MD file and trigger the existing upload flow.
+- Show clear error messages for unsupported/dropped multiple files.
+- Keep UI-only (tests remain focused on existing upload API).

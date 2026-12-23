@@ -11,7 +11,7 @@ It is built to solve a real problem: **document overload**. Instead of reading l
 - **Grounded Q&A**: answers are generated from retrieved document context only; if missing, the API returns a "not found" style answer and `grounded=false`.
 - **Citations for verification**: each answer returns source chunks with page/chunk/similarity/rerank/hybrid scores.
 - **Hybrid retrieval**: combines BM25 keyword search + vector semantic search, then reranks with a cross-encoder.
-- **Chat sessions (follow-ups)**: create a session per document so follow-up questions can use recent chat context for retrieval/prompting; rename, clear, filter, and reopen recent chats.
+- **Chat sessions (follow-ups)**: create a session per document so follow-up questions can use recent chat context for retrieval/prompting; rename, clear, filter, and reopen recent chats. Switching documents clears mismatched sessions to avoid mixing context.
 - **Streaming answers (SSE)**: watch the answer appear token by token in the UI or through `/api/v1/ask/stream`, with stop/regenerate controls, elapsed time, auto-scroll, and copy-answer.
 - **Inspectable citations**: expand/copy source chunks, click citations to jump to evidence, read why each chunk was selected, and open the original PDF page.
 - **Document ingestion**: PDF/TXT/MD upload. PDFs use native extraction first, then OCR fallback for scanned/image-only pages. Original files are stored locally so citations can link back to the source page.
@@ -321,6 +321,7 @@ This repo is intentionally built as milestones (branches + commits):
 - Step 22: streaming UX polish (copy answer, auto-scroll, clearer stopped/partial state)
 - Step 23: answer export (copy/download Markdown with citations)
 - Step 24: document detail panel (metadata + chunk previews)
+- Step 25: multi-document chat selection guardrails
 
 See the full log in `docs/TRACEABILITY.md`.
 
