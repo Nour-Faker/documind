@@ -255,7 +255,7 @@ This is a lightweight sanity eval, useful for regression checks and learning.
 
 ## 10. Good next improvements
 
-- Answer export (Markdown with citations)
+- Document detail panel / metadata drill-down
 - Better eval metrics (faithfulness/relevance scoring, more cases)
 - Auth + multi-user document isolation
 - Metadata DB for documents/users

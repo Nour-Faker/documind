@@ -166,7 +166,11 @@
         <div style="height:14px"></div>
         <div class="row" style="align-items:center; justify-content:space-between;">
           <h2 style="margin:0;">Latest answer details</h2>
-          <button id="copyAnswerBtn" class="secondary mini" style="width:auto;" disabled>Copy answer</button>
+          <div class="row" style="gap:6px; flex:0 0 auto;">
+            <button id="copyAnswerBtn" class="secondary mini" style="width:auto;" disabled>Copy answer</button>
+            <button id="copyMarkdownBtn" class="secondary mini" style="width:auto;" disabled>Copy Markdown</button>
+            <button id="downloadMarkdownBtn" class="secondary mini" style="width:auto;" disabled>Download .md</button>
+          </div>
         </div>
         <div id="answerMeta" class="muted" style="margin-top:8px;"></div>
         <div id="partialBanner" class="status err" style="display:none; margin-top:8px;"></div>
@@ -198,6 +202,8 @@ let askStartedAt = 0;
 let askMetricExtra = 'working...';
 let sessionsCache = [];
 let lastAnswerText = '';
+let lastAnswerData = null;
+let lastAnswerQuestion = '';
 
 function setStatus(el, msg, kind) {
   el.textContent = msg || '';
@@ -700,6 +706,8 @@ async function runAsk(questionOverride) {
   btn.disabled = true;
   regenBtn.disabled = true;
   $('copyAnswerBtn').disabled = true;
+  $('copyMarkdownBtn').disabled = true;
+  $('downloadMarkdownBtn').disabled = true;
   $('partialBanner').style.display = 'none';
   $('partialBanner').textContent = '';
   askInFlight = true;
@@ -709,6 +717,8 @@ async function runAsk(questionOverride) {
   $('answer').textContent = '';
   $('answer').className = 'answer muted';
   lastAnswerText = '';
+  lastAnswerData = null;
+  lastAnswerQuestion = question;
   $('sources').innerHTML = '';
   $('answerMeta').innerHTML = '';
   $('askMetrics').textContent = '';
@@ -744,8 +754,11 @@ async function runAsk(questionOverride) {
     }
 
     renderAnswer(data);
+    lastAnswerData = data;
     lastAnswerText = data.answer || '';
     $('copyAnswerBtn').disabled = !lastAnswerText;
+    $('copyMarkdownBtn').disabled = false;
+    $('downloadMarkdownBtn').disabled = false;
     await renderChatAfterAnswer(data, question);
     $('question').value = '';
     const elapsed = formatElapsed(performance.now() - askStartedAt);
@@ -756,8 +769,11 @@ async function runAsk(questionOverride) {
     if (e && e.name === 'AbortError') {
       const elapsed = formatElapsed(performance.now() - askStartedAt);
       const partial = ($('answer').textContent || '').trim();
+      lastAnswerData = null;
       lastAnswerText = partial;
       $('copyAnswerBtn').disabled = !partial;
+      $('copyMarkdownBtn').disabled = false;
+      $('downloadMarkdownBtn').disabled = false;
       if (partial) {
         $('answer').className = 'answer partial';
         $('partialBanner').style.display = 'block';
@@ -798,6 +814,69 @@ $('copyAnswerBtn').onclick = async () => {
     document.execCommand('copy'); ta.remove();
     setStatus(askStatus, 'Answer copied to clipboard.', 'ok');
   }
+};
+
+function buildMarkdownExport() {
+  const data = lastAnswerData;
+  const answer = (lastAnswerText || $('answer').textContent || '').trim();
+  const question = lastAnswerQuestion || (data && data.question) || '';
+  const partial = !data;
+  const grounded = data
+    ? (data.grounded ? 'Grounded in sources' : 'Not found in document')
+    : 'Partial answer (stopped before completion)';
+
+  const lines = ['# DocuMind Answer', ''];
+  if (question) lines.push(`**Question:** ${question}`, '');
+  lines.push(`**Status:** ${grounded}`, '');
+  if (data && data.doc_id) lines.push(`**Document ID:** \`${data.doc_id}\``, '');
+  lines.push('## Answer', '', answer || '_(No answer text.)_', '');
+
+  const sources = (data && data.sources) ? data.sources : [];
+  if (sources.length) {
+    lines.push('## Cited sources', '');
+    for (let i = 0; i < sources.length; i++) {
+      const s = sources[i];
+      const bits = [];
+      if (s.source) bits.push(`**${s.source}**`);
+      if (s.page_number !== null && s.page_number !== undefined) bits.push(`page ${s.page_number}`);
+      bits.push(`chunk ${s.chunk_index}`);
+      if (s.rank) bits.push(`rank ${s.rank}`);
+      const url = docSelect.value ? `/api/v1/documents/${encodeURIComponent(docSelect.value)}/file${(s.source || '').toLowerCase().endsWith('.pdf') && s.page_number ? '#page=' + encodeURIComponent(s.page_number) : ''}` : '';
+      lines.push(`${i + 1}. ${bits.join(' ? ')}${url ? ` ([Open original](${url}))` : ''}`);
+      if (s.selection_reasons && s.selection_reasons.length) {
+        lines.push(`   - Why selected: ${s.selection_reasons.join('; ')}`);
+      }
+    }
+    lines.push('');
+  } else {
+    lines.push('## Cited sources', '', partial ? '_(Sources not included for a stopped partial answer.)_' : '_(No source chunks were retrieved.)_', '');
+  }
+  lines.push('---', `Exported from DocuMind on ${new Date().toISOString()}.`);
+  return lines.join('\n');
+}
+
+$('copyMarkdownBtn').onclick = async () => {
+  const md = buildMarkdownExport();
+  try {
+    await navigator.clipboard.writeText(md);
+  } catch (e) {
+    fallbackCopy(md);
+  }
+  setStatus(askStatus, 'Answer + citations copied as Markdown.', 'ok');
+};
+
+$('downloadMarkdownBtn').onclick = () => {
+  const md = buildMarkdownExport();
+  const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `documind-answer-${new Date().toISOString().replace(/[:.]/g, '-')}.md`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  setStatus(askStatus, 'Markdown answer downloaded.', 'ok');
 };
 
 $('refreshDocs').onclick = () => loadDocs(docSelect.value);

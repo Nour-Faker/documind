@@ -246,7 +246,7 @@ Restart the API and **re-index documents** after changing embedding provider/mod
 - `error`: provider/generation failure detail
 
 The web UI uses this endpoint by default; uncheck **Stream answer** to call the plain JSON endpoint.
-Use **Stop** to cancel an in-flight request and **Regenerate** to rerun the last question. The UI shows elapsed time and streamed chunk/character counts, can auto-scroll while streaming, and can copy the latest/partial answer.
+Use **Stop** to cancel an in-flight request and **Regenerate** to rerun the last question. The UI shows elapsed time and streamed chunk/character counts, can auto-scroll while streaming, and can copy or export the latest answer (plain text or Markdown with citations).
 
 ### Source details (inspectable evidence)
 
@@ -317,6 +317,7 @@ This repo is intentionally built as milestones (branches + commits):
 - Step 20: session list polish (recency metadata + title filter)
 - Step 21: document metadata view (type/pages/OCR/original-file/indexed time)
 - Step 22: streaming UX polish (copy answer, auto-scroll, clearer stopped/partial state)
+- Step 23: answer export (copy/download Markdown with citations)
 
 See the full log in `docs/TRACEABILITY.md`.
 

@@ -3,14 +3,14 @@
 This roadmap focuses on making DocuMind more useful in the real world and better for learning RAG.
 
 ## Priority 1 - Real user value (recommended next)
-- **Answer export (Markdown + citations)** (best next step)
-  - Why: users often want to save/share grounded answers.
-  - Learn: formatting structured answers/citations, safe export.
-  - Scope: copy/download answer as Markdown including citations and source metadata.
-- **Document detail drawer**
-  - Show per-document details (chunks/pages/OCR/original-file) in a compact panel.
+- **Document detail panel** (best next step)
+  - Why: document metadata is visible in cards, but deeper drill-down helps debugging.
+  - Learn: UI panel/detail view, reusing existing metadata.
+  - Scope: expandable per-document view with chunks, pages, OCR/original-file status.
 - **Multi-document chat selection guardrails**
   - Clearer UX when switching docs/sessions to avoid mixing context.
+- **Drag-and-drop upload**
+  - Make uploading feel faster and more natural.
 
 ## Priority 2 - RAG quality
 - **Stronger evaluation**
@@ -33,16 +33,16 @@ This roadmap focuses on making DocuMind more useful in the real world and better
 - **PII warning / deployment guidance**
 - **Secret hygiene** (keep `.env` local, rotate exposed keys)
 
-## Suggested next implementation (Step 23)
+## Suggested next implementation (Step 24)
 
-**Answer export (copy/download Markdown with citations)**
+**Document detail panel**
 
 Why this is a strong next step:
-- The app already produces grounded answers and citations; export makes the output usable outside the UI.
-- Low risk, no RAG behavior change.
+- Index metadata is now exposed by the API and shown in the document list; users can drill into what was indexed.
+- Low-risk UI refinement that supports trust/debugging without changing RAG behavior.
 
 Suggested scope:
-- Add "Copy Markdown" / "Download .md" for the latest answer.
-- Include question, answer, grounded status, and cited sources (page + source name/link when available).
-- Handle partial/stopped answers clearly in export.
-- Keep it UI-only (no API contract change).
+- Add an expandable "Details" button per document card in the UI.
+- Show indexed metadata plus a sample of stored chunks (if available) and original-file link.
+- Keep it UI-only if possible; add an API detail endpoint only if needed.
+- Keep tests focused on existing API behavior.
