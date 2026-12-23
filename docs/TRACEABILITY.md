@@ -32,6 +32,7 @@ This repo is intentionally built step by step so you can follow how a simple RAG
 | 19. Streaming controls | Stop/regenerate ask requests and show elapsed/stream progress in the UI | `step/19-streaming-controls` | `691ddb6` | Done |
 | 20. Session list polish | Show session recency metadata and filter sessions by title in the UI | `step/20-session-list-polish` | `f1f6712` | Done |
 | 21. Document metadata view | Expose and show document indexing metadata in API/UI | `step/21-document-metadata-view` | `c419985` | Done |
+| 22. Streaming UX polish | Improve streaming usability with copy, auto-scroll, and clearer partial/stopped state | `step/22-streaming-ux-polish` | `c902e36` | Done |
 
 ## What each step means (learning)
 
@@ -133,6 +134,11 @@ This repo is intentionally built step by step so you can follow how a simple RAG
 **Human problem:** users need to know what was indexed (type/pages/OCR/original file) to trust and debug answers.
 **RAG/engineering concepts:** metadata persistence, API response evolution, UI transparency.
 **Key additions:** file type/pages/OCR metadata stored at upload, `/documents` returns metadata + `has_original_file`, UI shows metadata per document.
+
+### Step 22 - Streaming UX polish
+**Human problem:** streaming answers were controllable but still awkward to use during/after stop.
+**RAG/engineering concepts:** UI state handling for partial async results, non-destructive cancellation UX.
+**Key additions:** copy-answer button, auto-scroll toggle, preserved partial answer with explicit stopped/partial banner; no API contract change.
 
 ## Branch / milestone convention
 

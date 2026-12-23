@@ -255,7 +255,7 @@ This is a lightweight sanity eval, useful for regression checks and learning.
 
 ## 10. Good next improvements
 
-- Streaming UX polish (auto-scroll toggle, copy answer, clearer partial-answer state)
+- Answer export (Markdown with citations)
 - Better eval metrics (faithfulness/relevance scoring, more cases)
 - Auth + multi-user document isolation
 - Metadata DB for documents/users

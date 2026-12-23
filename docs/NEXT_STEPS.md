@@ -3,14 +3,14 @@
 This roadmap focuses on making DocuMind more useful in the real world and better for learning RAG.
 
 ## Priority 1 - Real user value (recommended next)
-- **Streaming UX polish** (best next step)
-  - Why: users can stop/regenerate now, but the interaction can be smoother.
-  - Learn: UI state transitions, partial-result handling.
-  - Scope: auto-scroll toggle, copy answer button, clearer partial-answer state after Stop.
-- **Answer export**
-  - Copy/download answer + citations as Markdown.
+- **Answer export (Markdown + citations)** (best next step)
+  - Why: users often want to save/share grounded answers.
+  - Learn: formatting structured answers/citations, safe export.
+  - Scope: copy/download answer as Markdown including citations and source metadata.
 - **Document detail drawer**
   - Show per-document details (chunks/pages/OCR/original-file) in a compact panel.
+- **Multi-document chat selection guardrails**
+  - Clearer UX when switching docs/sessions to avoid mixing context.
 
 ## Priority 2 - RAG quality
 - **Stronger evaluation**
@@ -33,16 +33,16 @@ This roadmap focuses on making DocuMind more useful in the real world and better
 - **PII warning / deployment guidance**
 - **Secret hygiene** (keep `.env` local, rotate exposed keys)
 
-## Suggested next implementation (Step 22)
+## Suggested next implementation (Step 23)
 
-**Streaming UX polish (copy/auto-scroll/partial state)**
+**Answer export (copy/download Markdown with citations)**
 
 Why this is a strong next step:
-- Streaming is now functional; small UX improvements make it feel reliable and usable.
-- Low risk and no API contract changes.
+- The app already produces grounded answers and citations; export makes the output usable outside the UI.
+- Low risk, no RAG behavior change.
 
 Suggested scope:
-- Add a "Copy answer" button.
-- Add an auto-scroll toggle for streaming answers.
-- Make stopped/partial answers visually distinct and preserve the partial text clearly.
-- Keep tests focused on existing API behavior (UI-only change).
+- Add "Copy Markdown" / "Download .md" for the latest answer.
+- Include question, answer, grounded status, and cited sources (page + source name/link when available).
+- Handle partial/stopped answers clearly in export.
+- Keep it UI-only (no API contract change).
