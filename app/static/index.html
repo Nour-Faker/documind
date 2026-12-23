@@ -35,6 +35,13 @@
     .drop-zone { border:1.5px dashed #3d4272; border-radius:10px; padding:12px; background:#101225; transition:border-color .15s, background .15s; }
     .drop-zone.dragover { border-color:var(--accent2); background:#1a2140; }
     .drop-zone .hint { color:var(--muted); font-size:12px; margin-top:6px; }
+    .stages { margin-top:10px; padding:10px 12px; border:1px solid var(--border); border-radius:10px; background:#101225; display:flex; flex-direction:column; gap:6px; }
+    .stage { font-size:12px; color:var(--muted); display:flex; align-items:center; gap:8px; }
+    .stage .badge { width:18px; text-align:center; font-weight:700; }
+    .stage.active { color:var(--text); }
+    .stage.active .badge { color:var(--accent2); }
+    .stage.done { color:var(--ok); }
+    .stage.err { color:#ff8fa3; }
     .sources { margin-top: 14px; display:flex; flex-direction:column; gap:10px; }
     .source { border:1px solid #30345a; background:#12142a; border-radius:10px; padding:10px 12px; scroll-margin-top: 12px; }
     .source:target, .source.flash { box-shadow: 0 0 0 2px var(--accent2); }
@@ -91,6 +98,7 @@
           <button id="refreshDocs" class="secondary">Refresh list</button>
         </div>
         <div id="uploadStatus" class="status"></div>
+        <div id="uploadStages" class="stages" style="display:none;"></div>
 
         <div style="height:14px"></div>
         <h2>Indexed documents</h2>
@@ -801,31 +809,68 @@ $('deleteSessionBtn').onclick = async () => {
 const ALLOWED_UPLOAD_EXT = ['.pdf', '.txt', '.md'];
 
 function validateUploadFile(file) {
-  if (!file) { setStatus(uploadStatus, 'Choose a PDF/TXT/MD file first.', 'err'); return false; }
+  if (!file) { $('uploadStages').style.display = 'none'; setStatus(uploadStatus, 'Choose a PDF/TXT/MD file first.', 'err'); return false; }
   const lower = (file.name || '').toLowerCase();
   if (!ALLOWED_UPLOAD_EXT.some(ext => lower.endsWith(ext))) {
+    $('uploadStages').style.display = 'none';
     setStatus(uploadStatus, 'Only PDF, TXT, and MD files are supported.', 'err');
     return false;
   }
   return true;
 }
 
+const UPLOAD_STAGES = [
+  'Prepare & send file',
+  'Extract text / OCR, chunk & embed (server-side)',
+  'Save index & refresh list'
+];
+
+function renderUploadStages(states) {
+  const el = $('uploadStages');
+  el.style.display = 'block';
+  el.innerHTML = UPLOAD_STAGES.map((label, i) => {
+    const state = states[i] || 'pending';
+    const badge = state === 'done' ? '\u2713' : state === 'err' ? '\u2717' : state === 'active' ? '\u2022' : ' ';
+    const extra = (i === 1 && state === 'active') ? ' <span class="muted">(first run may download models)</span>' : '';
+    return `<div class="stage ${state}"><span class="badge">${badge}</span><span>${label}${extra}</span></div>`;
+  }).join('');
+}
+
 async function uploadFile(file) {
   if (!validateUploadFile(file)) return;
   const btn = $('uploadBtn');
   btn.disabled = true;
-  setStatus(uploadStatus, `Uploading and indexing ${file.name}... (first run may download models)`, '');
+  const startedAt = performance.now();
+  let stage = 0;
+  renderUploadStages(['active', 'pending', 'pending']);
+  setStatus(uploadStatus, `Preparing ${file.name}...`, '');
+  let ticker = setInterval(() => {
+    if (stage === 1) {
+      setStatus(uploadStatus, `Extracting text / OCR, chunking & embedding... ${formatElapsed(performance.now() - startedAt)}`, '');
+    }
+  }, 1000);
   try {
     const fd = new FormData();
     fd.append('file', file);
+    stage = 1;
+    renderUploadStages(['done', 'active', 'pending']);
+    setStatus(uploadStatus, `Extracting text / OCR, chunking & embedding... (first run may download models)`, '');
     const res = await fetch('/api/v1/upload', { method: 'POST', body: fd });
     const data = await res.json();
     if (!res.ok) throw new Error(data.detail || JSON.stringify(data));
-    setStatus(uploadStatus, `Indexed: ${data.filename}\nDoc ID: ${data.doc_id}\nChunks: ${data.chunks_stored}`, 'ok');
+    stage = 2;
+    renderUploadStages(['done', 'done', 'active']);
+    setStatus(uploadStatus, 'Saving index and refreshing list...', '');
     await loadDocs(data.doc_id);
+    renderUploadStages(['done', 'done', 'done']);
+    setStatus(uploadStatus, `Indexed: ${data.filename}\nDoc ID: ${data.doc_id}\nChunks: ${data.chunks_stored}\nElapsed: ${formatElapsed(performance.now() - startedAt)}`, 'ok');
   } catch (e) {
-    setStatus(uploadStatus, 'Upload failed: ' + e.message, 'err');
+    const states = ['pending', 'pending', 'pending'];
+    for (let i = 0; i <= stage; i++) states[i] = i === stage ? 'err' : 'done';
+    renderUploadStages(states);
+    setStatus(uploadStatus, `Upload failed after ${formatElapsed(performance.now() - startedAt)}: ${e.message}`, 'err');
   } finally {
+    clearInterval(ticker);
     btn.disabled = false;
   }
 }

@@ -323,6 +323,7 @@ This repo is intentionally built as milestones (branches + commits):
 - Step 24: document detail panel (metadata + chunk previews)
 - Step 25: multi-document chat selection guardrails
 - Step 26: drag-and-drop upload
+- Step 27: upload stage feedback (stage checklist + elapsed time)
 
 See the full log in `docs/TRACEABILITY.md`.
 
