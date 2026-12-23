@@ -88,6 +88,8 @@ Returns a `doc_id` used for questions.
 ### Ask a question
 `POST /api/v1/ask` (supports optional `session_id`)
 
+In the web UI you can stop an in-flight request and regenerate the last question; elapsed time and streamed chunk/char counts are shown.
+
 For incremental answers, use `POST /api/v1/ask/stream` with the **same JSON body**. It returns `text/event-stream` events:
 - `meta`: request ids + source count
 - `token`: answer text chunk

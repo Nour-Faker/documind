@@ -142,11 +142,14 @@
           </div>
         </div>
         <div style="height:10px"></div>
-        <div class="row">
-          <button id="askBtn">Ask</button>
-          <label style="display:flex; align-items:center; gap:8px; margin:0; white-space:nowrap;">
+        <div class="row" style="align-items:center;">
+          <button id="askBtn" style="flex:0 0 auto;">Ask</button>
+          <button id="stopAskBtn" class="secondary" style="flex:0 0 auto;" disabled>Stop</button>
+          <button id="regenBtn" class="secondary" style="flex:0 0 auto;" disabled>Regenerate</button>
+          <label style="display:flex; align-items:center; gap:8px; margin:0; white-space:nowrap; flex:0 0 auto;">
             <input id="streamToggle" type="checkbox" checked /> Stream answer
           </label>
+          <span id="askMetrics" class="muted" style="margin-left:auto; text-align:right;"></span>
         </div>
         <div id="askStatus" class="status"></div>
 
@@ -177,6 +180,12 @@ const docSelect = $('docId');
 const sessionSelect = $('sessionId');
 const chatEl = $('chat');
 let lastSources = [];
+let askController = null;
+let lastAskPayload = null;
+let askInFlight = false;
+let askTimer = null;
+let askStartedAt = 0;
+let askMetricExtra = 'working...';
 
 function setStatus(el, msg, kind) {
   el.textContent = msg || '';
@@ -329,11 +338,40 @@ function parseSSEBlock(block) {
   return dataLines.length ? { event, data: dataLines.join('\n') } : null;
 }
 
+function formatElapsed(ms) {
+  return (ms / 1000).toFixed(1) + 's';
+}
+
+function updateAskMetrics(extra) {
+  if (extra !== undefined) askMetricExtra = extra;
+  const elapsed = askStartedAt ? formatElapsed(performance.now() - askStartedAt) : '0.0s';
+  const parts = [elapsed];
+  if (askMetricExtra) parts.push(askMetricExtra);
+  $('askMetrics').textContent = parts.join(' ? ');
+}
+
+function startAskMetrics() {
+  askStartedAt = performance.now();
+  askMetricExtra = 'working...';
+  updateAskMetrics();
+  clearInterval(askTimer);
+  askTimer = setInterval(() => {
+    if (askInFlight) updateAskMetrics();
+  }, 200);
+}
+
+function stopAskMetrics() {
+  clearInterval(askTimer);
+  askTimer = null;
+}
+
 async function askStream(payload) {
+  askController = new AbortController();
   const res = await fetch('/api/v1/ask/stream', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload)
+    body: JSON.stringify(payload),
+    signal: askController.signal
   });
   if (!res.ok) {
     const text = await res.text();
@@ -349,6 +387,8 @@ async function askStream(payload) {
   let finalData = null;
   let errorDetail = null;
   let answerStarted = false;
+  let tokenEvents = 0;
+  let charCount = 0;
 
   const handleBlock = (block) => {
     const parsed = parseSSEBlock(block);
@@ -358,33 +398,44 @@ async function askStream(payload) {
     if (parsed.event === 'meta') {
       setStatus(askStatus, 'Context ready. Generating answer...', '');
       $('answerMeta').textContent = 'Streaming answer...';
+      updateAskMetrics(`sources ${msg.source_count ?? 0}`);
     } else if (parsed.event === 'token') {
       if (!answerStarted) {
         $('answer').textContent = '';
         $('answer').className = 'answer';
         answerStarted = true;
       }
-      $('answer').textContent += (msg.text || '');
+      const text = msg.text || '';
+      $('answer').textContent += text;
+      tokenEvents += 1;
+      charCount += text.length;
+      updateAskMetrics(`${tokenEvents} chunks ? ${charCount} chars`);
     } else if (parsed.event === 'done') {
       finalData = msg;
+      finalData._tokenEvents = tokenEvents;
+      finalData._charCount = charCount;
     } else if (parsed.event === 'error') {
       errorDetail = msg.detail || 'Stream failed.';
     }
   };
 
-  while (true) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
-    let idx;
-    while ((idx = buffer.indexOf('\n\n')) !== -1) {
-      const block = buffer.slice(0, idx);
-      buffer = buffer.slice(idx + 2);
-      handleBlock(block);
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      let idx;
+      while ((idx = buffer.indexOf('\n\n')) !== -1) {
+        const block = buffer.slice(0, idx);
+        buffer = buffer.slice(idx + 2);
+        handleBlock(block);
+      }
     }
+    buffer += decoder.decode();
+    if (buffer.trim()) handleBlock(buffer);
+  } finally {
+    askController = null;
   }
-  buffer += decoder.decode();
-  if (buffer.trim()) handleBlock(buffer);
 
   if (errorDetail) throw new Error(errorDetail);
   if (!finalData) throw new Error('Stream ended without a final answer.');
@@ -577,19 +628,28 @@ $('uploadBtn').onclick = async () => {
   }
 };
 
-$('askBtn').onclick = async () => {
+async function runAsk(questionOverride) {
   const docId = docSelect.value;
-  const question = $('question').value.trim();
+  const question = (questionOverride ?? $('question').value).trim();
   if (!docId) { setStatus(askStatus, 'Select a document first.', 'err'); return; }
   if (!question) { setStatus(askStatus, 'Type a question.', 'err'); return; }
+
   const btn = $('askBtn');
+  const stopBtn = $('stopAskBtn');
+  const regenBtn = $('regenBtn');
   btn.disabled = true;
+  regenBtn.disabled = true;
+  askInFlight = true;
   const streaming = $('streamToggle').checked;
+  stopBtn.disabled = false;
   setStatus(askStatus, streaming ? 'Retrieving context and starting stream...' : 'Retrieving, reranking, and generating answer...', '');
   $('answer').textContent = '';
   $('answer').className = 'answer muted';
   $('sources').innerHTML = '';
   $('answerMeta').innerHTML = '';
+  $('askMetrics').textContent = '';
+  startAskMetrics();
+
   try {
     const payload = {
       doc_id: docId,
@@ -601,30 +661,53 @@ $('askBtn').onclick = async () => {
     const lang = $('lang').value.trim();
     if (lang) payload.language = lang;
     if (sessionSelect.value) payload.session_id = sessionSelect.value;
+    lastAskPayload = { ...payload };
 
     let data;
     if (streaming) {
       data = await askStream(payload);
     } else {
+      askController = new AbortController();
       const res = await fetch('/api/v1/ask', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
+        body: JSON.stringify(payload),
+        signal: askController.signal
       });
       data = await res.json();
       if (!res.ok) throw new Error(data.detail || JSON.stringify(data));
+      askController = null;
     }
 
     renderAnswer(data);
     await renderChatAfterAnswer(data, question);
     $('question').value = '';
-    setStatus(askStatus, '', 'ok');
+    const elapsed = formatElapsed(performance.now() - askStartedAt);
+    const extra = (data._charCount !== undefined) ? `${data._charCount} chars` : `${(data.answer || '').length} chars`;
+    updateAskMetrics(extra + (streaming ? ', streamed' : ''));
+    setStatus(askStatus, `Done in ${elapsed}.`, 'ok');
   } catch (e) {
-    setStatus(askStatus, 'Ask failed: ' + e.message, 'err');
+    if (e && e.name === 'AbortError') {
+      const elapsed = formatElapsed(performance.now() - askStartedAt);
+      updateAskMetrics('stopped');
+      setStatus(askStatus, `Stopped after ${elapsed}. You can regenerate.`, 'err');
+    } else {
+      setStatus(askStatus, 'Ask failed: ' + e.message, 'err');
+      updateAskMetrics('failed');
+    }
   } finally {
+    stopAskMetrics();
+    askInFlight = false;
+    askController = null;
     btn.disabled = false;
+    stopBtn.disabled = true;
+    regenBtn.disabled = !lastAskPayload;
   }
-};
+}
+
+$('askBtn').onclick = () => runAsk();
+$('stopAskBtn').onclick = () => { if (askController) askController.abort(); };
+$('regenBtn').onclick = () => { if (lastAskPayload) runAsk(lastAskPayload.question); };
 
 $('refreshDocs').onclick = () => loadDocs(docSelect.value);
 loadDocs();

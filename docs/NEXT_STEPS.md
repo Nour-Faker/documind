@@ -3,13 +3,14 @@
 This roadmap focuses on making DocuMind more useful in the real world and better for learning RAG.
 
 ## Priority 1 - Real user value (recommended next)
-- **Streaming controls** (best next step)
-  - Why: long local generations need a way to stop/regenerate and show progress.
-  - Learn: SSE cancellation, AbortController, UI state, latency/token metrics.
-- **Session list polish**
-  - Show last-updated time and sort sessions by recency.
+- **Session list polish** (best next step)
+  - Why: sessions work, but long lists are hard to scan.
+  - Learn: small UI state + timestamps/sorting.
+  - Scope: show last-updated time, sort by recency, optional session search/filter.
 - **Document metadata view**
   - Show upload time, file type, OCR used, and original-file availability.
+- **Streaming UX polish**
+  - Auto-scroll toggle, copy answer button, and clearer partial-answer state after Stop.
 
 ## Priority 2 - RAG quality
 - **Stronger evaluation**
@@ -32,16 +33,16 @@ This roadmap focuses on making DocuMind more useful in the real world and better
 - **PII warning / deployment guidance**
 - **Secret hygiene** (keep `.env` local, rotate exposed keys)
 
-## Suggested next implementation (Step 19)
+## Suggested next implementation (Step 20)
 
-**Streaming controls (stop + regenerate + timing)**
+**Session list polish (recency + metadata)**
 
 Why this is a strong next step:
-- Streaming exists, but users cannot cancel a slow answer or retry it.
-- It makes the UX feel responsive and teaches real-world SSE/client control.
+- Chat sessions are now persistent and manageable, but usability drops as sessions accumulate.
+- It?s a low-risk UI/API refinement that improves daily use.
 
 Suggested scope:
-- Add a Stop button that aborts the fetch stream (`AbortController`).
-- Add Regenerate/retry for the last question.
-- Show elapsed time and token/chunk count in the UI.
-- Keep the final `done` response contract unchanged.
+- Show `updated_at` / ?last used? in the session dropdown or list.
+- Sort sessions by most recently updated.
+- Add a small filter/search box for session titles.
+- Add tests only if API shape changes; otherwise keep it UI-focused.

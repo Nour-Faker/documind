@@ -29,6 +29,7 @@ This repo is intentionally built step by step so you can follow how a simple RAG
 | 16. Better source UX | Expandable/copyable source chunks, clickable citations, and plain-language source selection explanations | `step/16-source-ux` | `594f76a` | Done |
 | 17. Session management polish | Rename chat sessions and clear messages while keeping the session | `step/17-session-management` | `397cc6e` | Done |
 | 18. Open cited PDF page | Store original uploads locally and link source cards to the original file/page | `step/18-pdf-page-viewer` | `dd5b075` | Done |
+| 19. Streaming controls | Stop/regenerate ask requests and show elapsed/stream progress in the UI | `step/19-streaming-controls` | `691ddb6` | Done |
 
 ## What each step means (learning)
 
@@ -115,6 +116,11 @@ This repo is intentionally built step by step so you can follow how a simple RAG
 **Human problem:** users need to verify an answer in the original document, not just the extracted chunk.
 **RAG/engineering concepts:** original-file storage, safe file serving, citation deep links (`#page=n`), upload size limits.
 **Key additions:** `app/services/file_store.py`, `UPLOADS_DIR`/`MAX_UPLOAD_MB`, `GET /documents/{doc_id}/file`, UI "Open page" links, file-store tests.
+
+### Step 19 - Streaming controls
+**Human problem:** long local-model answers need a way to stop, retry, and understand progress.
+**RAG/engineering concepts:** SSE/client cancellation (`AbortController`), request state management, UX for latency.
+**Key additions:** Stop/Regenerate buttons, elapsed time + streamed chunk/char counts, last-question rerun; no API contract change.
 
 ## Branch / milestone convention
 
