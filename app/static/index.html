@@ -31,6 +31,7 @@
     .status.err { color: #ff8fa3; }
     .pill { display:inline-block; padding:3px 8px; border-radius:999px; background:#232746; color:#cfd2ee; font-size:12px; margin-right:6px; }
     .answer { white-space: pre-wrap; line-height: 1.55; }
+    .answer.partial { border-left: 4px solid #d97706; padding-left: 10px; }
     .sources { margin-top: 14px; display:flex; flex-direction:column; gap:10px; }
     .source { border:1px solid #30345a; background:#12142a; border-radius:10px; padding:10px 12px; scroll-margin-top: 12px; }
     .source:target, .source.flash { box-shadow: 0 0 0 2px var(--accent2); }
@@ -151,6 +152,9 @@
           <label style="display:flex; align-items:center; gap:8px; margin:0; white-space:nowrap; flex:0 0 auto;">
             <input id="streamToggle" type="checkbox" checked /> Stream answer
           </label>
+          <label style="display:flex; align-items:center; gap:8px; margin:0; white-space:nowrap; flex:0 0 auto;">
+            <input id="autoScrollToggle" type="checkbox" checked /> Auto-scroll
+          </label>
           <span id="askMetrics" class="muted" style="margin-left:auto; text-align:right;"></span>
         </div>
         <div id="askStatus" class="status"></div>
@@ -160,8 +164,12 @@
         <div id="chat" class="chat"><div class="muted">No messages yet. Create/select a session to keep follow-up context.</div></div>
 
         <div style="height:14px"></div>
-        <h2>Latest answer details</h2>
-        <div id="answerMeta" class="muted"></div>
+        <div class="row" style="align-items:center; justify-content:space-between;">
+          <h2 style="margin:0;">Latest answer details</h2>
+          <button id="copyAnswerBtn" class="secondary mini" style="width:auto;" disabled>Copy answer</button>
+        </div>
+        <div id="answerMeta" class="muted" style="margin-top:8px;"></div>
+        <div id="partialBanner" class="status err" style="display:none; margin-top:8px;"></div>
         <div id="answer" class="answer muted">No answer yet.</div>
         <div id="sources" class="sources"></div>
       </section>
@@ -189,6 +197,7 @@ let askTimer = null;
 let askStartedAt = 0;
 let askMetricExtra = 'working...';
 let sessionsCache = [];
+let lastAnswerText = '';
 
 function setStatus(el, msg, kind) {
   el.textContent = msg || '';
@@ -412,7 +421,8 @@ async function askStream(payload) {
       $('answer').textContent += text;
       tokenEvents += 1;
       charCount += text.length;
-      updateAskMetrics(`${tokenEvents} chunks ? ${charCount} chars`);
+      updateAskMetrics(`${tokenEvents} chunks / ${charCount} chars`);
+      if ($('autoScrollToggle').checked) $('answer').scrollTop = $('answer').scrollHeight;
     } else if (parsed.event === 'done') {
       finalData = msg;
       finalData._tokenEvents = tokenEvents;
@@ -689,12 +699,16 @@ async function runAsk(questionOverride) {
   const regenBtn = $('regenBtn');
   btn.disabled = true;
   regenBtn.disabled = true;
+  $('copyAnswerBtn').disabled = true;
+  $('partialBanner').style.display = 'none';
+  $('partialBanner').textContent = '';
   askInFlight = true;
   const streaming = $('streamToggle').checked;
   stopBtn.disabled = false;
   setStatus(askStatus, streaming ? 'Retrieving context and starting stream...' : 'Retrieving, reranking, and generating answer...', '');
   $('answer').textContent = '';
   $('answer').className = 'answer muted';
+  lastAnswerText = '';
   $('sources').innerHTML = '';
   $('answerMeta').innerHTML = '';
   $('askMetrics').textContent = '';
@@ -730,6 +744,8 @@ async function runAsk(questionOverride) {
     }
 
     renderAnswer(data);
+    lastAnswerText = data.answer || '';
+    $('copyAnswerBtn').disabled = !lastAnswerText;
     await renderChatAfterAnswer(data, question);
     $('question').value = '';
     const elapsed = formatElapsed(performance.now() - askStartedAt);
@@ -739,6 +755,18 @@ async function runAsk(questionOverride) {
   } catch (e) {
     if (e && e.name === 'AbortError') {
       const elapsed = formatElapsed(performance.now() - askStartedAt);
+      const partial = ($('answer').textContent || '').trim();
+      lastAnswerText = partial;
+      $('copyAnswerBtn').disabled = !partial;
+      if (partial) {
+        $('answer').className = 'answer partial';
+        $('partialBanner').style.display = 'block';
+        $('partialBanner').textContent = `Stopped after ${elapsed}. Partial answer kept below. You can regenerate.`;
+        $('answerMeta').textContent = 'Partial answer (stopped before completion).';
+      } else {
+        $('answer').className = 'answer muted';
+        $('answer').textContent = 'No answer was generated before stopping.';
+      }
       updateAskMetrics('stopped');
       setStatus(askStatus, `Stopped after ${elapsed}. You can regenerate.`, 'err');
     } else {
@@ -758,6 +786,19 @@ async function runAsk(questionOverride) {
 $('askBtn').onclick = () => runAsk();
 $('stopAskBtn').onclick = () => { if (askController) askController.abort(); };
 $('regenBtn').onclick = () => { if (lastAskPayload) runAsk(lastAskPayload.question); };
+$('copyAnswerBtn').onclick = async () => {
+  const text = (lastAnswerText || $('answer').textContent || '').trim();
+  if (!text || text === 'No answer yet.') return;
+  try {
+    await navigator.clipboard.writeText(text);
+    setStatus(askStatus, 'Answer copied to clipboard.', 'ok');
+  } catch (e) {
+    const ta = document.createElement('textarea');
+    ta.value = text; document.body.appendChild(ta); ta.select();
+    document.execCommand('copy'); ta.remove();
+    setStatus(askStatus, 'Answer copied to clipboard.', 'ok');
+  }
+};
 
 $('refreshDocs').onclick = () => loadDocs(docSelect.value);
 loadDocs();
