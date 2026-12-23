@@ -41,7 +41,7 @@ This repo is intentionally built step by step so you can follow how a simple RAG
 | 28. Session export | Copy/download a chat session as Markdown | `step/28-session-export` | `69bea5c` | Done |
 | 29. Keyboard shortcuts | Ctrl/Cmd+Enter to ask, Esc to stop, focus question after upload | `step/29-keyboard-shortcuts` | `fdefcd8` | Done |
 | 30. Question templates | Clickable prompt starters that prefill common grounded questions | `step/30-prompt-starters` | `3b461e5` | Done |
-| 31. Real upload progress | Server-side upload stage progress via SSE/status endpoint (backward-compatible) | `step/31-upload-progress-sse` | `80ca823` | Done |
+| 31. Real upload progress | Server-side upload stage progress via SSE/status endpoint (backward-compatible) | `step/31-upload-progress-sse` | `c414f65` | Done |
 
 ## What each step means (learning)
 
