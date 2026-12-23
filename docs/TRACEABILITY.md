@@ -33,6 +33,7 @@ This repo is intentionally built step by step so you can follow how a simple RAG
 | 20. Session list polish | Show session recency metadata and filter sessions by title in the UI | `step/20-session-list-polish` | `f1f6712` | Done |
 | 21. Document metadata view | Expose and show document indexing metadata in API/UI | `step/21-document-metadata-view` | `c419985` | Done |
 | 22. Streaming UX polish | Improve streaming usability with copy, auto-scroll, and clearer partial/stopped state | `step/22-streaming-ux-polish` | `c902e36` | Done |
+| 23. Answer export | Copy/download latest answer as Markdown with citations | `step/23-answer-export` | _pending_ | In progress |
 
 ## What each step means (learning)
 
@@ -139,6 +140,11 @@ This repo is intentionally built step by step so you can follow how a simple RAG
 **Human problem:** streaming answers were controllable but still awkward to use during/after stop.
 **RAG/engineering concepts:** UI state handling for partial async results, non-destructive cancellation UX.
 **Key additions:** copy-answer button, auto-scroll toggle, preserved partial answer with explicit stopped/partial banner; no API contract change.
+
+### Step 23 - Answer export
+**Human problem:** grounded answers are useful beyond the browser, but users need a portable format that keeps citations.
+**RAG/engineering concepts:** exporting structured answers + provenance, client-side file/blob download.
+**Key additions:** Copy Markdown / Download .md, source metadata + original links, clear partial-answer export state; no API contract change.
 
 ## Branch / milestone convention
 
