@@ -37,7 +37,7 @@ This repo is intentionally built step by step so you can follow how a simple RAG
 | 24. Document detail panel | Expandable per-document metadata + chunk preview panel with original-file link | `step/24-document-detail-panel` | `3e265bd` | Done |
 | 25. Multi-document chat selection guardrails | Show session doc association and clear mismatched sessions on doc switch/ask | `step/25-chat-doc-guardrails` | `869fd05` | Done |
 | 26. Drag-and-drop upload | Drop a single PDF/TXT/MD file onto the upload zone | `step/26-drag-drop-upload` | `43fc30a` | Done |
-| 27. Upload stage feedback | Show upload stage checklist and elapsed time during indexing | `step/27-upload-stage-feedback` | _pending_ | In progress |
+| 27. Upload stage feedback | Show upload stage checklist and elapsed time during indexing | `step/27-upload-stage-feedback` | `0c85b2c` | Done |
 
 ## What each step means (learning)
 
