@@ -33,7 +33,7 @@ This repo is intentionally built step by step so you can follow how a simple RAG
 | 20. Session list polish | Show session recency metadata and filter sessions by title in the UI | `step/20-session-list-polish` | `f1f6712` | Done |
 | 21. Document metadata view | Expose and show document indexing metadata in API/UI | `step/21-document-metadata-view` | `c419985` | Done |
 | 22. Streaming UX polish | Improve streaming usability with copy, auto-scroll, and clearer partial/stopped state | `step/22-streaming-ux-polish` | `c902e36` | Done |
-| 23. Answer export | Copy/download latest answer as Markdown with citations | `step/23-answer-export` | _pending_ | In progress |
+| 23. Answer export | Copy/download latest answer as Markdown with citations | `step/23-answer-export` | `3ce3624` | Done |
 
 ## What each step means (learning)
 
