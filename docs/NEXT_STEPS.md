@@ -3,14 +3,14 @@
 This roadmap focuses on making DocuMind more useful in the real world and better for learning RAG.
 
 ## Priority 1 - Real user value (recommended next)
-- **Drag-and-drop upload** (best next step)
-  - Why: uploading is the first action in the app and should feel effortless.
-  - Learn: browser drag/drop events, file validation, feedback states.
-  - Scope: drop zone on the upload card, reuse existing upload logic, clear status.
-- **Upload progress / ingestion feedback**
-  - Show step-by-step extraction/OCR/embedding status during upload.
+- **Upload progress / ingestion feedback** (best next step)
+  - Why: PDF OCR/embedding can take time, and users need to know what stage is running.
+  - Learn: client-side progress stages vs. server streaming status.
+  - Scope: show extraction/OCR/indexing stages in the upload status, optional server progress events.
 - **Session export**
   - Copy/download an entire chat session as Markdown.
+- **Keyboard shortcuts**
+  - Ctrl/Cmd+Enter to ask, focus question input after upload.
 
 ## Priority 2 - RAG quality
 - **Stronger evaluation**
@@ -33,16 +33,15 @@ This roadmap focuses on making DocuMind more useful in the real world and better
 - **PII warning / deployment guidance**
 - **Secret hygiene** (keep `.env` local, rotate exposed keys)
 
-## Suggested next implementation (Step 26)
+## Suggested next implementation (Step 27)
 
-**Drag-and-drop upload**
+**Upload stage feedback**
 
 Why this is a strong next step:
-- Small, self-contained UI improvement with immediate user value.
-- Reuses existing `/api/v1/upload` endpoint and validation; no API change needed.
+- Uploads (especially scanned PDFs with OCR) can be slow; clearer stage feedback reduces uncertainty.
+- Can start UI-only with timed status updates and later evolve to real server progress.
 
 Suggested scope:
-- Add a drop zone to the upload card with highlight on drag-over.
-- Accept a single PDF/TXT/MD file and trigger the existing upload flow.
-- Show clear error messages for unsupported/dropped multiple files.
-- Keep UI-only (tests remain focused on existing upload API).
+- Show explicit "Reading file -> Extracting text / OCR -> Chunking & embedding -> Saving" stages in the upload status.
+- Keep success/error behavior and the `/api/v1/upload` contract unchanged.
+- Avoid misleading fake percentages; show stage labels only.
