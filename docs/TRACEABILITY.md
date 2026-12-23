@@ -39,7 +39,7 @@ This repo is intentionally built step by step so you can follow how a simple RAG
 | 26. Drag-and-drop upload | Drop a single PDF/TXT/MD file onto the upload zone | `step/26-drag-drop-upload` | `43fc30a` | Done |
 | 27. Upload stage feedback | Show upload stage checklist and elapsed time during indexing | `step/27-upload-stage-feedback` | `0c85b2c` | Done |
 | 28. Session export | Copy/download a chat session as Markdown | `step/28-session-export` | `69bea5c` | Done |
-| 29. Keyboard shortcuts | Ctrl/Cmd+Enter to ask, Esc to stop, focus question after upload | `step/29-keyboard-shortcuts` | _pending_ | In progress |
+| 29. Keyboard shortcuts | Ctrl/Cmd+Enter to ask, Esc to stop, focus question after upload | `step/29-keyboard-shortcuts` | `fdefcd8` | Done |
 
 ## What each step means (learning)
 
