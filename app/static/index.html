@@ -32,6 +32,9 @@
     .pill { display:inline-block; padding:3px 8px; border-radius:999px; background:#232746; color:#cfd2ee; font-size:12px; margin-right:6px; }
     .answer { white-space: pre-wrap; line-height: 1.55; }
     .answer.partial { border-left: 4px solid #d97706; padding-left: 10px; }
+    .drop-zone { border:1.5px dashed #3d4272; border-radius:10px; padding:12px; background:#101225; transition:border-color .15s, background .15s; }
+    .drop-zone.dragover { border-color:var(--accent2); background:#1a2140; }
+    .drop-zone .hint { color:var(--muted); font-size:12px; margin-top:6px; }
     .sources { margin-top: 14px; display:flex; flex-direction:column; gap:10px; }
     .source { border:1px solid #30345a; background:#12142a; border-radius:10px; padding:10px 12px; scroll-margin-top: 12px; }
     .source:target, .source.flash { box-shadow: 0 0 0 2px var(--accent2); }
@@ -78,7 +81,10 @@
       <section class="card">
         <h2>1. Upload a document</h2>
         <label for="pdf">Document file (PDF, TXT, MD)</label>
-        <input id="pdf" type="file" accept=".pdf,.txt,.md,application/pdf,text/plain,text/markdown" />
+        <div id="dropZone" class="drop-zone">
+          <input id="pdf" type="file" accept=".pdf,.txt,.md,application/pdf,text/plain,text/markdown" />
+          <div class="hint">Or drag and drop a single PDF/TXT/MD file here.</div>
+        </div>
         <div style="height:10px"></div>
         <div class="row">
           <button id="uploadBtn">Upload & index</button>
@@ -792,12 +798,23 @@ $('deleteSessionBtn').onclick = async () => {
   }
 };
 
-$('uploadBtn').onclick = async () => {
-  const file = $('pdf').files[0];
-  if (!file) { setStatus(uploadStatus, 'Choose a PDF/TXT/MD file first.', 'err'); return; }
+const ALLOWED_UPLOAD_EXT = ['.pdf', '.txt', '.md'];
+
+function validateUploadFile(file) {
+  if (!file) { setStatus(uploadStatus, 'Choose a PDF/TXT/MD file first.', 'err'); return false; }
+  const lower = (file.name || '').toLowerCase();
+  if (!ALLOWED_UPLOAD_EXT.some(ext => lower.endsWith(ext))) {
+    setStatus(uploadStatus, 'Only PDF, TXT, and MD files are supported.', 'err');
+    return false;
+  }
+  return true;
+}
+
+async function uploadFile(file) {
+  if (!validateUploadFile(file)) return;
   const btn = $('uploadBtn');
   btn.disabled = true;
-  setStatus(uploadStatus, 'Uploading and indexing... (first run may download models)', '');
+  setStatus(uploadStatus, `Uploading and indexing ${file.name}... (first run may download models)`, '');
   try {
     const fd = new FormData();
     fd.append('file', file);
@@ -811,7 +828,55 @@ $('uploadBtn').onclick = async () => {
   } finally {
     btn.disabled = false;
   }
+}
+
+$('uploadBtn').onclick = () => {
+  const files = $('pdf').files;
+  if (files && files.length > 1) { setStatus(uploadStatus, 'Upload one file at a time.', 'err'); return; }
+  uploadFile(files ? files[0] : null);
 };
+
+$('pdf').addEventListener('change', () => {
+  const files = $('pdf').files;
+  if (files && files.length > 1) {
+    setStatus(uploadStatus, 'Upload one file at a time.', 'err');
+    $('uploadBtn').disabled = true;
+  } else {
+    $('uploadBtn').disabled = false;
+  }
+});
+
+const dropZone = $('dropZone');
+dropZone.addEventListener('dragover', (e) => {
+  e.preventDefault();
+  e.dataTransfer.dropEffect = 'copy';
+  dropZone.classList.add('dragover');
+});
+dropZone.addEventListener('dragenter', (e) => {
+  e.preventDefault();
+  dropZone.classList.add('dragover');
+});
+dropZone.addEventListener('dragleave', (e) => {
+  if (!dropZone.contains(e.relatedTarget)) dropZone.classList.remove('dragover');
+});
+dropZone.addEventListener('drop', (e) => {
+  e.preventDefault();
+  dropZone.classList.remove('dragover');
+  const files = e.dataTransfer && e.dataTransfer.files;
+  if (!files || !files.length) return;
+  if (files.length > 1) { setStatus(uploadStatus, 'Drop one file at a time.', 'err'); return; }
+  const file = files[0];
+  if (!validateUploadFile(file)) return;
+  try {
+    const dt = new DataTransfer();
+    dt.items.add(file);
+    $('pdf').files = dt.files;
+    $('uploadBtn').disabled = false;
+  } catch (err) {
+    // DataTransfer may be unavailable in some browsers; upload still works directly.
+  }
+  uploadFile(file);
+});
 
 async function runAsk(questionOverride) {
   const docId = docSelect.value;

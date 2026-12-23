@@ -36,6 +36,7 @@ This repo is intentionally built step by step so you can follow how a simple RAG
 | 23. Answer export | Copy/download latest answer as Markdown with citations | `step/23-answer-export` | `3ce3624` | Done |
 | 24. Document detail panel | Expandable per-document metadata + chunk preview panel with original-file link | `step/24-document-detail-panel` | `3e265bd` | Done |
 | 25. Multi-document chat selection guardrails | Show session doc association and clear mismatched sessions on doc switch/ask | `step/25-chat-doc-guardrails` | `869fd05` | Done |
+| 26. Drag-and-drop upload | Drop a single PDF/TXT/MD file onto the upload zone | `step/26-drag-drop-upload` | _pending_ | In progress |
 
 ## What each step means (learning)
 
@@ -157,6 +158,11 @@ This repo is intentionally built step by step so you can follow how a simple RAG
 **Human problem:** switching documents with an active chat could mix one document's session with another document's questions.
 **RAG/engineering concepts:** request validation, UI state consistency, defensive clearing of stale context.
 **Key additions:** session-document hint in UI, auto-clear mismatched session on doc switch/ask, API mismatch test; no API contract change.
+
+### Step 26 - Drag-and-drop upload
+**Human problem:** selecting files through a picker adds friction for the most common action.
+**RAG/engineering concepts:** browser drag/drop events, client-side validation reusing existing API.
+**Key additions:** drop-zone UI, shared upload handler, single-file/extension validation; no API contract change.
 
 ## Branch / milestone convention
 
