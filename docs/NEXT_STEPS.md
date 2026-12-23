@@ -3,14 +3,14 @@
 This roadmap focuses on making DocuMind more useful in the real world and better for learning RAG.
 
 ## Priority 1 - Real user value (recommended next)
-- **Session list polish** (best next step)
-  - Why: sessions work, but long lists are hard to scan.
-  - Learn: small UI state + timestamps/sorting.
-  - Scope: show last-updated time, sort by recency, optional session search/filter.
-- **Document metadata view**
-  - Show upload time, file type, OCR used, and original-file availability.
+- **Document metadata view** (best next step)
+  - Why: users need to understand what was indexed and whether OCR/original file is available.
+  - Learn: metadata persistence, API shape evolution, UI display.
+  - Scope: show upload time, file type, OCR used, page/chunk counts, original-file availability.
 - **Streaming UX polish**
   - Auto-scroll toggle, copy answer button, and clearer partial-answer state after Stop.
+- **Answer export**
+  - Copy/download answer + citations as Markdown.
 
 ## Priority 2 - RAG quality
 - **Stronger evaluation**
@@ -33,16 +33,16 @@ This roadmap focuses on making DocuMind more useful in the real world and better
 - **PII warning / deployment guidance**
 - **Secret hygiene** (keep `.env` local, rotate exposed keys)
 
-## Suggested next implementation (Step 20)
+## Suggested next implementation (Step 21)
 
-**Session list polish (recency + metadata)**
+**Document metadata view (index details)**
 
 Why this is a strong next step:
-- Chat sessions are now persistent and manageable, but usability drops as sessions accumulate.
-- It?s a low-risk UI/API refinement that improves daily use.
+- The system now stores original files and supports OCR, but users cannot see those details.
+- It makes debugging and trust easier ("was OCR used?", "is the original file available?").
 
 Suggested scope:
-- Show `updated_at` / ?last used? in the session dropdown or list.
-- Sort sessions by most recently updated.
-- Add a small filter/search box for session titles.
-- Add tests only if API shape changes; otherwise keep it UI-focused.
+- Persist document metadata (filename, type, pages, OCR used, created_at, has_original_file).
+- Extend `GET /api/v1/documents` (or add a detail endpoint) to return that metadata.
+- Show metadata in the document list/cards in the UI.
+- Add tests for metadata persistence and API response.

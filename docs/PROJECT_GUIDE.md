@@ -74,7 +74,8 @@ Open:
 ### Chat sessions (follow-up questions)
 - `POST /api/v1/sessions` with `{ "doc_id": "...", "title": "optional" }`
 - Use returned `session_id` in `/api/v1/ask` or `/api/v1/ask/stream` to keep follow-up context.
-- `GET /api/v1/sessions?doc_id=...` lists sessions; `GET /api/v1/sessions/{id}` returns messages.
+- `GET /api/v1/sessions?doc_id=...` lists sessions (most recently updated first); `GET /api/v1/sessions/{id}` returns messages.
+- The web UI shows session update time and can filter sessions by title.
 - `PATCH /api/v1/sessions/{id}` with `{ "title": "New name" }` renames a session.
 - `DELETE /api/v1/sessions/{id}/messages` clears chat history but keeps the session and its title.
 - Sessions/messages are persisted locally in SQLite (`CHAT_DB_PATH`, default `./chat_history.db`).

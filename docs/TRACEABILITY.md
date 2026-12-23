@@ -30,6 +30,7 @@ This repo is intentionally built step by step so you can follow how a simple RAG
 | 17. Session management polish | Rename chat sessions and clear messages while keeping the session | `step/17-session-management` | `397cc6e` | Done |
 | 18. Open cited PDF page | Store original uploads locally and link source cards to the original file/page | `step/18-pdf-page-viewer` | `dd5b075` | Done |
 | 19. Streaming controls | Stop/regenerate ask requests and show elapsed/stream progress in the UI | `step/19-streaming-controls` | `691ddb6` | Done |
+| 20. Session list polish | Show session recency metadata and filter sessions by title in the UI | `step/20-session-list-polish` | `f1f6712` | Done |
 
 ## What each step means (learning)
 
@@ -121,6 +122,11 @@ This repo is intentionally built step by step so you can follow how a simple RAG
 **Human problem:** long local-model answers need a way to stop, retry, and understand progress.
 **RAG/engineering concepts:** SSE/client cancellation (`AbortController`), request state management, UX for latency.
 **Key additions:** Stop/Regenerate buttons, elapsed time + streamed chunk/char counts, last-question rerun; no API contract change.
+
+### Step 20 - Session list polish
+**Human problem:** as chat sessions accumulate, users need to find and resume the right one quickly.
+**RAG/engineering concepts:** session metadata UX, client-side filtering/sorting, recency (`updated_at`).
+**Key additions:** session title filter, updated-time labels in session picker, recency sorting in UI, session status shows last update.
 
 ## Branch / milestone convention
 

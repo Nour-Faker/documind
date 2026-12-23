@@ -255,7 +255,7 @@ This is a lightweight sanity eval, useful for regression checks and learning.
 
 ## 10. Good next improvements
 
-- Session list polish (last updated/sort, search)
+- Document metadata view (upload time/type/OCR/file availability)
 - Better eval metrics (faithfulness/relevance scoring, more cases)
 - Auth + multi-user document isolation
 - Metadata DB for documents/users
