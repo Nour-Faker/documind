@@ -16,7 +16,7 @@ app = FastAPI(
         "Chat sessions can be renamed, cleared, and filtered by recency. Original uploads are stored locally so citations can open the cited PDF page. "
         "Runs locally with Ollama or Hugging Face models."
     ),
-    version="1.10.0",
+    version="1.11.0",
 )
 
 app.include_router(upload.router, prefix="/api/v1", tags=["documents"])

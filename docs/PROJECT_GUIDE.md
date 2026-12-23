@@ -117,7 +117,9 @@ Options:
 - `language`: optional response language hint
 
 ### Other endpoints
-- `GET /api/v1/documents` (list indexed docs)
+- `GET /api/v1/documents`
+
+Returns document metadata including filename, file type, page count (when known), OCR usage, chunk count, original-file availability, and created timestamp. (list indexed docs)
 - `DELETE /api/v1/documents/{doc_id}` (delete doc)
 - `GET /debug/{doc_id}` (inspect chunks)
 

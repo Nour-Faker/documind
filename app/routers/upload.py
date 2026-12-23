@@ -63,9 +63,17 @@ async def upload_pdf(file: UploadFile = File(...)):
         raise HTTPException(status_code=422, detail="No usable text chunks could be extracted from this file.")
 
     doc_id = str(uuid4())
+    file_type = lower.rsplit(".", 1)[-1]
     try:
         save_upload(doc_id, filename, content)
-        stored = store_chunks(doc_id, chunks, source_filename=filename)
+        stored = store_chunks(
+            doc_id,
+            chunks,
+            source_filename=filename,
+            file_type=file_type,
+            pages=page_count,
+            ocr_used=ocr_used,
+        )
     except ValueError as e:
         delete_upload(doc_id)
         raise HTTPException(status_code=400, detail=str(e))

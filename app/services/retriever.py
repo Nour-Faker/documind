@@ -47,7 +47,15 @@ def get_collection(doc_id: str):
     return _get_chroma_client().get_collection(name=legacy)
 
 
-def store_chunks(doc_id: str, chunks: List[Dict], source_filename: str = "") -> int:
+def store_chunks(
+    doc_id: str,
+    chunks: List[Dict],
+    source_filename: str = "",
+    *,
+    file_type: str = "",
+    pages: int | None = None,
+    ocr_used: bool | None = None,
+) -> int:
     if not chunks:
         return 0
 
@@ -66,6 +74,12 @@ def store_chunks(doc_id: str, chunks: List[Dict], source_filename: str = "") -> 
             "chunk_index": idx,
             "created_at": now,
         }
+        if file_type:
+            meta["file_type"] = file_type
+        if pages is not None:
+            meta["pages"] = int(pages)
+        if ocr_used is not None:
+            meta["ocr_used"] = bool(ocr_used)
         if c.get("page_number") is not None:
             meta["page_number"] = int(c["page_number"])
         metadatas.append(meta)
@@ -250,6 +264,8 @@ def _list_collection_names() -> List[str]:
 
 
 def list_documents() -> List[Dict]:
+    from app.services.file_store import find_upload
+
     docs: Dict[str, Dict] = {}
     for name in _list_collection_names():
         try:
@@ -260,11 +276,21 @@ def list_documents() -> List[Dict]:
             m = metadatas[0] if metadatas else {}
             m = m or {}
             doc_id = m.get("doc_id") or _doc_id_from_collection_name(name)
+            filename = m.get("source") or "unknown"
+            file_type = m.get("file_type")
+            if not file_type and isinstance(filename, str) and "." in filename:
+                file_type = filename.rsplit(".", 1)[-1].lower()
+            pages = m.get("pages")
+            ocr_used = m.get("ocr_used")
             docs[doc_id] = {
                 "doc_id": doc_id,
-                "filename": m.get("source") or "unknown",
+                "filename": filename,
                 "chunks_stored": count,
                 "created_at": m.get("created_at", ""),
+                "file_type": file_type,
+                "pages": int(pages) if pages is not None and str(pages).strip() != "" else None,
+                "ocr_used": bool(ocr_used) if ocr_used is not None else None,
+                "has_original_file": find_upload(doc_id) is not None,
             }
         except Exception as e:
             # Don't let one broken/legacy collection break the whole list.

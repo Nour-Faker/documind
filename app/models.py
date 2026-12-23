@@ -118,6 +118,10 @@ class DocumentInfo(BaseModel):
     filename: str
     chunks_stored: int
     created_at: str
+    file_type: Optional[str] = None
+    pages: Optional[int] = None
+    ocr_used: Optional[bool] = None
+    has_original_file: bool = False
 
 
 class DocumentListResponse(BaseModel):
