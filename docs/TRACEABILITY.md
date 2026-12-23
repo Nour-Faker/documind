@@ -31,7 +31,7 @@ This repo is intentionally built step by step so you can follow how a simple RAG
 | 18. Open cited PDF page | Store original uploads locally and link source cards to the original file/page | `step/18-pdf-page-viewer` | `dd5b075` | Done |
 | 19. Streaming controls | Stop/regenerate ask requests and show elapsed/stream progress in the UI | `step/19-streaming-controls` | `691ddb6` | Done |
 | 20. Session list polish | Show session recency metadata and filter sessions by title in the UI | `step/20-session-list-polish` | `f1f6712` | Done |
-| 21. Document metadata view | Expose and show document indexing metadata in API/UI | `step/21-document-metadata-view` | _pending_ | In progress |
+| 21. Document metadata view | Expose and show document indexing metadata in API/UI | `step/21-document-metadata-view` | `c419985` | Done |
 
 ## What each step means (learning)
 
