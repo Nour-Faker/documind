@@ -3,10 +3,10 @@
 This roadmap focuses on making DocuMind more useful in the real world and better for learning RAG.
 
 ## Priority 1 - Real user value (recommended next)
-- **Real server-side upload progress** (best next step)
-  - Why: large/scanned files still show coarse stage feedback; real progress is more trustworthy.
-  - Learn: SSE/polling for ingestion status, server-side stage reporting.
-  - Scope: optional progress events from upload pipeline; keep `/upload` backward-compatible.
+- **Upload progress polish / background ingestion**
+  - Why: SSE progress is now real but coarse; very large files may still benefit from background jobs and resumable status.
+  - Learn: background tasks/queues, job persistence, reconnect-safe progress.
+  - Scope: keep `/upload` backward-compatible; optionally move heavy work off request thread.
 - **Eval dashboard polish**
   - Add trend charts/history filters for eval runs.
 - **Copy/share link for selected source**
@@ -33,16 +33,16 @@ This roadmap focuses on making DocuMind more useful in the real world and better
 - **PII warning / deployment guidance**
 - **Secret hygiene** (keep `.env` local, rotate exposed keys)
 
-## Suggested next implementation (Step 31)
+## Suggested next implementation (Step 32)
 
-**Real server-side upload progress (SSE/polling)**
+**Upload progress polish / background ingestion**
 
 Why this is a strong next step:
-- OCR/embedding time varies a lot; real stage events are more trustworthy than client-side estimates.
-- Teaches async job/progress patterns while keeping `/upload` simple.
+- Real SSE progress exists now, but reconnect/resume and very large-file handling can be improved.
+- Teaches background job patterns while preserving the simple upload API.
 
 Suggested scope:
-- Add a lightweight upload job/progress endpoint (SSE or polling) keyed by upload/job id.
-- Emit stages: received -> extracting/OCR -> chunking/embedding -> storing -> done/error.
+- Persist upload job status beyond in-memory TTL (or make reconnect-safe).
+- Optionally run ingestion in a background task and return a job id immediately.
+- Add richer stage timings/percent details where trustworthy.
 - Keep existing `POST /api/v1/upload` working as-is (backward compatible).
-- Update UI to consume real events when available.
