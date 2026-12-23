@@ -127,3 +127,22 @@ class DocumentInfo(BaseModel):
 class DocumentListResponse(BaseModel):
     documents: List[DocumentInfo]
 
+
+class DocumentChunkPreview(BaseModel):
+    chunk_index: int
+    page_number: Optional[int] = None
+    text_preview: str
+
+
+class DocumentDetail(BaseModel):
+    doc_id: str
+    filename: str
+    chunks_stored: int
+    created_at: str
+    file_type: Optional[str] = None
+    pages: Optional[int] = None
+    ocr_used: Optional[bool] = None
+    has_original_file: bool = False
+    original_file_url: Optional[str] = None
+    chunk_previews: List[DocumentChunkPreview] = Field(default_factory=list)
+

@@ -200,6 +200,7 @@ Main endpoints:
 - `DELETE /api/v1/sessions/{session_id}/messages` -> clear messages, keep the session
 - `DELETE /api/v1/sessions/{session_id}` -> delete chat session
 - `GET /api/v1/documents` -> list indexed docs
+- `GET /api/v1/documents/{doc_id}/details` -> doc metadata + chunk previews
 - `GET /api/v1/documents/{doc_id}/file` -> open/download the original uploaded file
 - `DELETE /api/v1/documents/{doc_id}` -> delete indexed doc + stored original file
 - `GET /health` -> config/provider status
@@ -255,7 +256,7 @@ This is a lightweight sanity eval, useful for regression checks and learning.
 
 ## 10. Good next improvements
 
-- Document detail panel / metadata drill-down
+- Drag-and-drop upload
 - Better eval metrics (faithfulness/relevance scoring, more cases)
 - Auth + multi-user document isolation
 - Metadata DB for documents/users

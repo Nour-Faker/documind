@@ -118,6 +118,7 @@ Options:
 
 ### Other endpoints
 - `GET /api/v1/documents`
+- `GET /api/v1/documents/{doc_id}/details` -> document metadata, original-file URL, and a short preview of stored chunks.
 
 Returns document metadata including filename, file type, page count (when known), OCR usage, chunk count, original-file availability, and created timestamp. (list indexed docs)
 - `DELETE /api/v1/documents/{doc_id}` (delete doc)

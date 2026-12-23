@@ -3,14 +3,14 @@
 This roadmap focuses on making DocuMind more useful in the real world and better for learning RAG.
 
 ## Priority 1 - Real user value (recommended next)
-- **Document detail panel** (best next step)
-  - Why: document metadata is visible in cards, but deeper drill-down helps debugging.
-  - Learn: UI panel/detail view, reusing existing metadata.
-  - Scope: expandable per-document view with chunks, pages, OCR/original-file status.
-- **Multi-document chat selection guardrails**
-  - Clearer UX when switching docs/sessions to avoid mixing context.
+- **Multi-document chat selection guardrails** (best next step)
+  - Why: users can accidentally mix a chat session from one document with another document's question.
+  - Learn: UI state consistency, explicit validation.
+  - Scope: clear or warn when switching docs with an active session; show doc association on sessions.
 - **Drag-and-drop upload**
   - Make uploading feel faster and more natural.
+- **Upload progress / ingestion feedback**
+  - Show step-by-step extraction/OCR/embedding status during upload.
 
 ## Priority 2 - RAG quality
 - **Stronger evaluation**
@@ -33,16 +33,15 @@ This roadmap focuses on making DocuMind more useful in the real world and better
 - **PII warning / deployment guidance**
 - **Secret hygiene** (keep `.env` local, rotate exposed keys)
 
-## Suggested next implementation (Step 24)
+## Suggested next implementation (Step 25)
 
-**Document detail panel**
+**Multi-document chat selection guardrails**
 
 Why this is a strong next step:
-- Index metadata is now exposed by the API and shown in the document list; users can drill into what was indexed.
-- Low-risk UI refinement that supports trust/debugging without changing RAG behavior.
+- Sessions are scoped to a document in the API, but the UI can silently switch documents while keeping a stale session selection.
+- Small, high-value fix that prevents confusing cross-document answers.
 
 Suggested scope:
-- Add an expandable "Details" button per document card in the UI.
-- Show indexed metadata plus a sample of stored chunks (if available) and original-file link.
-- Keep it UI-only if possible; add an API detail endpoint only if needed.
-- Keep tests focused on existing API behavior.
+- Show each session's document association (or only allow sessions matching the selected doc).
+- When switching documents, automatically clear/confirm mismatched session selection.
+- Optionally include `doc_id` in the session status and warn on ask if a mismatch is detected.
