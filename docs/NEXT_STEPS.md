@@ -3,14 +3,14 @@
 This roadmap focuses on making DocuMind more useful in the real world and better for learning RAG.
 
 ## Priority 1 - Real user value (recommended next)
-- **Document metadata view** (best next step)
-  - Why: users need to understand what was indexed and whether OCR/original file is available.
-  - Learn: metadata persistence, API shape evolution, UI display.
-  - Scope: show upload time, file type, OCR used, page/chunk counts, original-file availability.
-- **Streaming UX polish**
-  - Auto-scroll toggle, copy answer button, and clearer partial-answer state after Stop.
+- **Streaming UX polish** (best next step)
+  - Why: users can stop/regenerate now, but the interaction can be smoother.
+  - Learn: UI state transitions, partial-result handling.
+  - Scope: auto-scroll toggle, copy answer button, clearer partial-answer state after Stop.
 - **Answer export**
   - Copy/download answer + citations as Markdown.
+- **Document detail drawer**
+  - Show per-document details (chunks/pages/OCR/original-file) in a compact panel.
 
 ## Priority 2 - RAG quality
 - **Stronger evaluation**
@@ -33,16 +33,16 @@ This roadmap focuses on making DocuMind more useful in the real world and better
 - **PII warning / deployment guidance**
 - **Secret hygiene** (keep `.env` local, rotate exposed keys)
 
-## Suggested next implementation (Step 21)
+## Suggested next implementation (Step 22)
 
-**Document metadata view (index details)**
+**Streaming UX polish (copy/auto-scroll/partial state)**
 
 Why this is a strong next step:
-- The system now stores original files and supports OCR, but users cannot see those details.
-- It makes debugging and trust easier ("was OCR used?", "is the original file available?").
+- Streaming is now functional; small UX improvements make it feel reliable and usable.
+- Low risk and no API contract changes.
 
 Suggested scope:
-- Persist document metadata (filename, type, pages, OCR used, created_at, has_original_file).
-- Extend `GET /api/v1/documents` (or add a detail endpoint) to return that metadata.
-- Show metadata in the document list/cards in the UI.
-- Add tests for metadata persistence and API response.
+- Add a "Copy answer" button.
+- Add an auto-scroll toggle for streaming answers.
+- Make stopped/partial answers visually distinct and preserve the partial text clearly.
+- Keep tests focused on existing API behavior (UI-only change).

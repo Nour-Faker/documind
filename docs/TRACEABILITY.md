@@ -31,6 +31,7 @@ This repo is intentionally built step by step so you can follow how a simple RAG
 | 18. Open cited PDF page | Store original uploads locally and link source cards to the original file/page | `step/18-pdf-page-viewer` | `dd5b075` | Done |
 | 19. Streaming controls | Stop/regenerate ask requests and show elapsed/stream progress in the UI | `step/19-streaming-controls` | `691ddb6` | Done |
 | 20. Session list polish | Show session recency metadata and filter sessions by title in the UI | `step/20-session-list-polish` | `f1f6712` | Done |
+| 21. Document metadata view | Expose and show document indexing metadata in API/UI | `step/21-document-metadata-view` | `c419985` | Done |
 
 ## What each step means (learning)
 
@@ -127,6 +128,11 @@ This repo is intentionally built step by step so you can follow how a simple RAG
 **Human problem:** as chat sessions accumulate, users need to find and resume the right one quickly.
 **RAG/engineering concepts:** session metadata UX, client-side filtering/sorting, recency (`updated_at`).
 **Key additions:** session title filter, updated-time labels in session picker, recency sorting in UI, session status shows last update.
+
+### Step 21 - Document metadata view
+**Human problem:** users need to know what was indexed (type/pages/OCR/original file) to trust and debug answers.
+**RAG/engineering concepts:** metadata persistence, API response evolution, UI transparency.
+**Key additions:** file type/pages/OCR metadata stored at upload, `/documents` returns metadata + `has_original_file`, UI shows metadata per document.
 
 ## Branch / milestone convention
 

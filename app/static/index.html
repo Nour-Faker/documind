@@ -521,6 +521,22 @@ async function loadSessionDetail(sessionId) {
   }
 }
 
+function docMetaLine(d) {
+  const parts = [];
+  const type = (d.file_type || (d.filename || '').split('.').pop() || '').toString().toUpperCase();
+  if (type) parts.push(type);
+  if (d.pages !== null && d.pages !== undefined) parts.push(`${d.pages} page${Number(d.pages) === 1 ? '' : 's'}`);
+  parts.push(`${d.chunks_stored} chunks`);
+  if (d.ocr_used === true) parts.push('OCR used');
+  if (d.ocr_used === false) parts.push('No OCR');
+  parts.push(d.has_original_file ? 'original file available' : 'no original file');
+  if (d.created_at) {
+    const dt = new Date(d.created_at);
+    if (!Number.isNaN(dt.getTime())) parts.push(`indexed ${dt.toLocaleString()}`);
+  }
+  return parts.join(' ? ');
+}
+
 async function loadDocs(selectId) {
   try {
     const res = await fetch('/api/v1/documents');
@@ -540,7 +556,8 @@ async function loadDocs(selectId) {
       row.innerHTML = `
         <div style="min-width:0">
           <div class="name">${escapeHtml(d.filename)}</div>
-          <div class="id">${escapeHtml(d.doc_id)} • ${d.chunks_stored} chunks</div>
+          <div class="id">${escapeHtml(docMetaLine(d))}</div>
+          <div class="id" style="opacity:.75; margin-top:4px;">${escapeHtml(d.doc_id)}</div>
         </div>
         <div class="row" style="flex:0 0 auto; gap:6px;">
           <button class="secondary" data-use="${escapeHtml(d.doc_id)}">Use</button>

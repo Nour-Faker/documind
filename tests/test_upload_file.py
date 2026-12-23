@@ -13,8 +13,8 @@ def test_upload_stores_and_serves_original_file(tmp_path, monkeypatch):
     monkeypatch.setattr(upload, "chunk_text", lambda text: [{"text": "Hello world", "chunk_index": 0, "page_number": 1}])
     stored = {}
 
-    def fake_store(doc_id, chunks, source_filename=""):
-        stored[doc_id] = list(chunks)
+    def fake_store(doc_id, chunks, source_filename="", **kwargs):
+        stored[doc_id] = {"chunks": list(chunks), "source_filename": source_filename, "meta": kwargs}
         return len(chunks)
 
     monkeypatch.setattr(upload, "store_chunks", fake_store)
@@ -24,6 +24,9 @@ def test_upload_stores_and_serves_original_file(tmp_path, monkeypatch):
         resp = client.post("/api/v1/upload", files={"file": ("guide.pdf", b"%PDF-1.4 fake", "application/pdf")})
         assert resp.status_code == 201
         doc_id = resp.json()["doc_id"]
+        assert stored[doc_id]["meta"]["file_type"] == "pdf"
+        assert stored[doc_id]["meta"]["pages"] == 1
+        assert stored[doc_id]["meta"]["ocr_used"] is False
 
         file_resp = client.get(f"/api/v1/documents/{doc_id}/file")
         assert file_resp.status_code == 200
@@ -33,6 +36,32 @@ def test_upload_stores_and_serves_original_file(tmp_path, monkeypatch):
         delete_resp = client.delete(f"/api/v1/documents/{doc_id}")
         assert delete_resp.status_code == 200
         assert client.get(f"/api/v1/documents/{doc_id}/file").status_code == 404
+
+
+def test_documents_endpoint_returns_metadata(tmp_path, monkeypatch):
+    monkeypatch.setattr(file_store, "UPLOADS_DIR", tmp_path)
+
+    def fake_list_documents():
+        return [{
+            "doc_id": "doc1",
+            "filename": "guide.pdf",
+            "chunks_stored": 3,
+            "created_at": "2026-01-01T00:00:00+00:00",
+            "file_type": "pdf",
+            "pages": 2,
+            "ocr_used": True,
+            "has_original_file": True,
+        }]
+
+    monkeypatch.setattr(upload, "list_documents", fake_list_documents)
+    with TestClient(app) as client:
+        resp = client.get("/api/v1/documents")
+    assert resp.status_code == 200
+    doc = resp.json()["documents"][0]
+    assert doc["file_type"] == "pdf"
+    assert doc["pages"] == 2
+    assert doc["ocr_used"] is True
+    assert doc["has_original_file"] is True
 
 
 def test_upload_rejects_too_large_file(tmp_path, monkeypatch):

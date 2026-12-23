@@ -315,6 +315,7 @@ This repo is intentionally built as milestones (branches + commits):
 - Step 18: original file storage + open cited PDF page
 - Step 19: streaming controls (stop/regenerate + timing)
 - Step 20: session list polish (recency metadata + title filter)
+- Step 21: document metadata view (type/pages/OCR/original-file/indexed time)
 
 See the full log in `docs/TRACEABILITY.md`.
 
