@@ -38,6 +38,7 @@ This repo is intentionally built step by step so you can follow how a simple RAG
 | 25. Multi-document chat selection guardrails | Show session doc association and clear mismatched sessions on doc switch/ask | `step/25-chat-doc-guardrails` | `869fd05` | Done |
 | 26. Drag-and-drop upload | Drop a single PDF/TXT/MD file onto the upload zone | `step/26-drag-drop-upload` | `43fc30a` | Done |
 | 27. Upload stage feedback | Show upload stage checklist and elapsed time during indexing | `step/27-upload-stage-feedback` | `0c85b2c` | Done |
+| 28. Session export | Copy/download a chat session as Markdown | `step/28-session-export` | `69bea5c` | Done |
 
 ## What each step means (learning)
 
@@ -169,6 +170,11 @@ This repo is intentionally built step by step so you can follow how a simple RAG
 **Human problem:** OCR/embedding can take a while; users need clear progress cues without misleading fake percentages.
 **RAG/engineering concepts:** request lifecycle states, honest progress UX, elapsed-time feedback.
 **Key additions:** 3-stage upload checklist tied to real request lifecycle, elapsed counter during server processing, final/failure elapsed time; no API contract change.
+
+### Step 28 - Session export
+**Human problem:** useful grounded conversations should be portable for saving/sharing.
+**RAG/engineering concepts:** reusing structured Markdown formatting, client-side blob/file download.
+**Key additions:** Copy chat / Export .md buttons, session Markdown builder (role/timestamp/grounded status + doc association), shared download helper; no API contract change.
 
 ## Branch / milestone convention
 

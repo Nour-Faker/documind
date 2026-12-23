@@ -3,14 +3,14 @@
 This roadmap focuses on making DocuMind more useful in the real world and better for learning RAG.
 
 ## Priority 1 - Real user value (recommended next)
-- **Session export** (best next step)
-  - Why: users often want to save/share an entire grounded conversation.
-  - Learn: formatting structured chat history, reusing Markdown export helpers.
-  - Scope: copy/download a session's messages (and citations where available) as Markdown.
-- **Keyboard shortcuts**
-  - Ctrl/Cmd+Enter to ask, focus question input after upload.
+- **Keyboard shortcuts** (best next step)
+  - Why: frequent ask/upload actions benefit from quick keyboard access.
+  - Learn: keyboard event handling, focus management, avoiding conflicts with inputs.
+  - Scope: Ctrl/Cmd+Enter to ask, Escape to stop, focus question input after upload.
 - **Real server-side upload progress**
   - Evolve stage feedback to real progress via SSE/polling for large files.
+- **Eval dashboard polish**
+  - Add trend charts/history filters for eval runs.
 
 ## Priority 2 - RAG quality
 - **Stronger evaluation**
@@ -33,16 +33,16 @@ This roadmap focuses on making DocuMind more useful in the real world and better
 - **PII warning / deployment guidance**
 - **Secret hygiene** (keep `.env` local, rotate exposed keys)
 
-## Suggested next implementation (Step 28)
+## Suggested next implementation (Step 29)
 
-**Session export (Markdown)**
+**Keyboard shortcuts**
 
 Why this is a strong next step:
-- Chat sessions are persistent and manageable; exporting one makes them portable.
-- Reuses the Markdown export pattern from Step 23, low risk.
+- Small, low-risk UX improvement for daily use.
+- No API contract change; easy to verify.
 
 Suggested scope:
-- Add a "Export chat" button in the session controls.
-- Fetch `GET /api/v1/sessions/{id}` and format messages with roles/timestamps/grounded flags as Markdown.
-- Offer Copy Markdown and Download .md (or a single download action with status).
-- Keep UI-only (no API contract change).
+- Ctrl/Cmd+Enter in the question box (or anywhere on the page) triggers Ask when not in flight.
+- Escape triggers Stop when a request is in flight.
+- Focus the question input after a successful upload.
+- Show a short hint in the UI/footer documenting the shortcuts.

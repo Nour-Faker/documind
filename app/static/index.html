@@ -119,10 +119,12 @@
             <input id="sessionFilter" type="text" placeholder="Filter sessions by title..." />
             <div id="sessionDocHint" class="muted" style="margin-top:6px;"></div>
           </div>
-          <div style="flex:0 0 auto; align-self:end; display:flex; gap:6px;">
+          <div style="flex:0 0 auto; align-self:end; display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end;">
             <button id="newSessionBtn" class="secondary mini" style="width:auto;">New</button>
             <button id="renameSessionBtn" class="secondary mini" style="width:auto;">Rename</button>
             <button id="clearSessionBtn" class="secondary mini" style="width:auto;">Clear chat</button>
+            <button id="copySessionBtn" class="secondary mini" style="width:auto;">Copy chat</button>
+            <button id="exportSessionBtn" class="secondary mini" style="width:auto;">Export .md</button>
             <button id="deleteSessionBtn" class="secondary mini" style="width:auto;">Delete</button>
           </div>
         </div>
@@ -1104,18 +1106,87 @@ $('copyMarkdownBtn').onclick = async () => {
   setStatus(askStatus, 'Answer + citations copied as Markdown.', 'ok');
 };
 
-$('downloadMarkdownBtn').onclick = () => {
-  const md = buildMarkdownExport();
-  const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+function downloadTextFile(text, filename) {
+  const blob = new Blob([text], { type: 'text/markdown;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `documind-answer-${new Date().toISOString().replace(/[:.]/g, '-')}.md`;
+  a.download = filename;
   document.body.appendChild(a);
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function safeFileStem(name) {
+  return String(name || 'session').replace(/[^a-zA-Z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'session';
+}
+
+$('downloadMarkdownBtn').onclick = () => {
+  downloadTextFile(buildMarkdownExport(), `documind-answer-${new Date().toISOString().replace(/[:.]/g, '-')}.md`);
   setStatus(askStatus, 'Markdown answer downloaded.', 'ok');
+};
+
+function buildSessionMarkdown(detail) {
+  const title = detail.title || 'Chat session';
+  const docName = detail.doc_id ? docLabel(detail.doc_id) : 'unknown';
+  const lines = [
+    `# DocuMind Chat: ${title}`,
+    '',
+    `**Document:** ${docName}`,
+    `**Session ID:** \`${detail.session_id || ''}\``
+  ];
+  if (detail.created_at) lines.push(`**Created:** ${detail.created_at}`);
+  if (detail.updated_at) lines.push(`**Updated:** ${detail.updated_at}`);
+  lines.push('', '---', '');
+  const messages = detail.messages || [];
+  if (!messages.length) {
+    lines.push('_(No messages in this session.)_', '');
+  }
+  for (const m of messages) {
+    const who = m.role === 'user' ? 'You' : 'DocuMind';
+    const suffix = m.grounded === false
+      ? ' (not found in document)'
+      : m.grounded === true ? ' (grounded in sources)' : '';
+    lines.push(`### ${who}${suffix}`);
+    if (m.created_at) lines.push(`*${m.created_at}*`, '');
+    lines.push(m.content || '', '');
+  }
+  lines.push('---', `Exported from DocuMind on ${new Date().toISOString()}.`);
+  return lines.join('\n');
+}
+
+async function loadSessionForExport() {
+  const sessionId = sessionSelect.value;
+  if (!sessionId) { setStatus(sessionStatus, 'Select a session to export.', 'err'); return null; }
+  const res = await fetch('/api/v1/sessions/' + encodeURIComponent(sessionId));
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.detail || 'Failed to load session');
+  return data;
+}
+
+$('copySessionBtn').onclick = async () => {
+  try {
+    const detail = await loadSessionForExport();
+    if (!detail) return;
+    const md = buildSessionMarkdown(detail);
+    try { await navigator.clipboard.writeText(md); } catch (e) { fallbackCopy(md); }
+    setStatus(sessionStatus, 'Chat copied as Markdown.', 'ok');
+  } catch (e) {
+    setStatus(sessionStatus, 'Could not copy chat: ' + e.message, 'err');
+  }
+};
+
+$('exportSessionBtn').onclick = async () => {
+  try {
+    const detail = await loadSessionForExport();
+    if (!detail) return;
+    const stem = safeFileStem(detail.title || 'chat');
+    downloadTextFile(buildSessionMarkdown(detail), `documind-${stem}-${new Date().toISOString().slice(0, 10)}.md`);
+    setStatus(sessionStatus, 'Chat exported as Markdown.', 'ok');
+  } catch (e) {
+    setStatus(sessionStatus, 'Could not export chat: ' + e.message, 'err');
+  }
 };
 
 $('refreshDocs').onclick = () => loadDocs(docSelect.value);
