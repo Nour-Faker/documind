@@ -36,7 +36,7 @@ This repo is intentionally built step by step so you can follow how a simple RAG
 | 23. Answer export | Copy/download latest answer as Markdown with citations | `step/23-answer-export` | `3ce3624` | Done |
 | 24. Document detail panel | Expandable per-document metadata + chunk preview panel with original-file link | `step/24-document-detail-panel` | `3e265bd` | Done |
 | 25. Multi-document chat selection guardrails | Show session doc association and clear mismatched sessions on doc switch/ask | `step/25-chat-doc-guardrails` | `869fd05` | Done |
-| 26. Drag-and-drop upload | Drop a single PDF/TXT/MD file onto the upload zone | `step/26-drag-drop-upload` | _pending_ | In progress |
+| 26. Drag-and-drop upload | Drop a single PDF/TXT/MD file onto the upload zone | `step/26-drag-drop-upload` | `43fc30a` | Done |
 
 ## What each step means (learning)
 
