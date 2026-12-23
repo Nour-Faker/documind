@@ -90,7 +90,7 @@ It is intentionally local-first and explicit (no black-box RAG framework orchest
 | Reranker | `app/services/reranker.py` | Cross-encoder reranks candidate chunks by (question, chunk) relevance. |
 | Chat store | `app/services/chat_store.py` | SQLite-backed per-document chat sessions/messages for follow-up context, with rename and clear-messages operations. |
 | Schemas | `app/models.py` | Pydantic request/response contracts and API validation. |
-| Web UI | `app/static/index.html` | Static UI for upload (picker + drag-and-drop + stage feedback)/list/ask/delete, chat sessions (create/rename/clear/delete/filter/export, recency-sorted, doc-mismatch guardrails), streaming answers (stop/regenerate/timing/copy/auto-scroll), inspectable sources with original-file links, document metadata/detail panel, and Markdown answer export. |
+| Web UI | `app/static/index.html` | Static UI for upload (picker + drag-and-drop + stage feedback)/list/ask/delete, chat sessions (create/rename/clear/delete/filter/export, recency-sorted, doc-mismatch guardrails), streaming answers (stop/regenerate/timing/copy/auto-scroll), inspectable sources with original-file links, document metadata/detail panel, and Markdown answer/session export, keyboard shortcuts. |
 | Evaluation | `eval/run_eval.py`, `eval/gold_clinic.json`, `eval/make_dashboard.py` | Runs API-level eval cases, saves reports/history, generates markdown dashboard. |
 | Tests/CI | `tests/*`, `.github/workflows/ci.yml` | Unit tests for core retrieval/chunking/chat logic; CI runs pytest on push/PR. |
 

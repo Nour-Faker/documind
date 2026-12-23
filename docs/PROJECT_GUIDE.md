@@ -91,7 +91,7 @@ Returns a `doc_id` used for questions.
 ### Ask a question
 `POST /api/v1/ask` (supports optional `session_id`)
 
-In the web UI you can stop an in-flight request and regenerate the last question; elapsed time and streamed chunk/char counts are shown. You can also copy the answer, copy/download it as Markdown with citations, and toggle auto-scroll during streaming; stopped requests keep any partial answer visible.
+In the web UI you can stop an in-flight request and regenerate the last question; elapsed time and streamed chunk/char counts are shown. You can also copy the answer, copy/download it as Markdown with citations, and toggle auto-scroll during streaming; stopped requests keep any partial answer visible. Shortcuts: Ctrl/Cmd+Enter asks, Esc stops; the question box is focused after a successful upload.
 
 For incremental answers, use `POST /api/v1/ask/stream` with the **same JSON body**. It returns `text/event-stream` events:
 - `meta`: request ids + source count

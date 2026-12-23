@@ -203,6 +203,7 @@
 
     <footer>
       Tip: this UI talks to the same API you can call directly. See <code>/docs</code> for Swagger.
+      Shortcuts: <kbd>Ctrl/Cmd+Enter</kbd> ask, <kbd>Esc</kbd> stop.
     </footer>
   </div>
 
@@ -864,6 +865,7 @@ async function uploadFile(file) {
     renderUploadStages(['done', 'done', 'active']);
     setStatus(uploadStatus, 'Saving index and refreshing list...', '');
     await loadDocs(data.doc_id);
+    $('question').focus();
     renderUploadStages(['done', 'done', 'done']);
     setStatus(uploadStatus, `Indexed: ${data.filename}\nDoc ID: ${data.doc_id}\nChunks: ${data.chunks_stored}\nElapsed: ${formatElapsed(performance.now() - startedAt)}`, 'ok');
   } catch (e) {
@@ -1188,6 +1190,18 @@ $('exportSessionBtn').onclick = async () => {
     setStatus(sessionStatus, 'Could not export chat: ' + e.message, 'err');
   }
 };
+
+document.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+    if (!askInFlight && !$('askBtn').disabled) {
+      e.preventDefault();
+      $('askBtn').click();
+    }
+  } else if (e.key === 'Escape' && askInFlight && !$('stopAskBtn').disabled) {
+    e.preventDefault();
+    $('stopAskBtn').click();
+  }
+});
 
 $('refreshDocs').onclick = () => loadDocs(docSelect.value);
 loadDocs();
