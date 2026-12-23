@@ -132,6 +132,12 @@
 
         <div style="height:10px"></div>
         <label for="question">Question</label>
+        <div class="row" style="gap:6px; margin:0 0 8px; flex-wrap:wrap;">
+          <button type="button" class="secondary mini prompt-chip" style="width:auto;" data-prompt="Summarize this document in a few bullet points with citations.">Summarize</button>
+          <button type="button" class="secondary mini prompt-chip" style="width:auto;" data-prompt="What are the key dates, deadlines, or time periods mentioned?">Key dates</button>
+          <button type="button" class="secondary mini prompt-chip" style="width:auto;" data-prompt="What are the main rules, requirements, or obligations in this document?">Main rules</button>
+          <button type="button" class="secondary mini prompt-chip" style="width:auto;" data-prompt="What are the most important points I should know from this document?">Key points</button>
+        </div>
         <textarea id="question" placeholder="e.g. What are the clinic hours? Then ask a follow-up like: What about Saturdays?"></textarea>
         <div style="height:10px"></div>
         <div class="row">
@@ -1201,6 +1207,13 @@ document.addEventListener('keydown', (e) => {
     e.preventDefault();
     $('stopAskBtn').click();
   }
+});
+
+document.querySelectorAll('.prompt-chip').forEach(btn => {
+  btn.onclick = () => {
+    $('question').value = btn.dataset.prompt || '';
+    $('question').focus();
+  };
 });
 
 $('refreshDocs').onclick = () => loadDocs(docSelect.value);

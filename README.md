@@ -326,6 +326,7 @@ This repo is intentionally built as milestones (branches + commits):
 - Step 27: upload stage feedback (stage checklist + elapsed time)
 - Step 28: session export (copy/download chat as Markdown)
 - Step 29: keyboard shortcuts (Ctrl/Cmd+Enter ask, Esc stop, focus after upload)
+- Step 30: question templates / prompt starters
 
 See the full log in `docs/TRACEABILITY.md`.
 
