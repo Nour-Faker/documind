@@ -29,7 +29,7 @@ This repo is intentionally built step by step so you can follow how a simple RAG
 | 16. Better source UX | Expandable/copyable source chunks, clickable citations, and plain-language source selection explanations | `step/16-source-ux` | `594f76a` | Done |
 | 17. Session management polish | Rename chat sessions and clear messages while keeping the session | `step/17-session-management` | `397cc6e` | Done |
 | 18. Open cited PDF page | Store original uploads locally and link source cards to the original file/page | `step/18-pdf-page-viewer` | `dd5b075` | Done |
-| 19. Streaming controls | Stop/regenerate ask requests and show elapsed/stream progress in the UI | `step/19-streaming-controls` | _pending_ | In progress |
+| 19. Streaming controls | Stop/regenerate ask requests and show elapsed/stream progress in the UI | `step/19-streaming-controls` | `691ddb6` | Done |
 
 ## What each step means (learning)
 
