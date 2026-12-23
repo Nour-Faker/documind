@@ -9,8 +9,8 @@ This roadmap focuses on making DocuMind more useful in the real world and better
   - Scope: optional progress events from upload pipeline; keep `/upload` backward-compatible.
 - **Eval dashboard polish**
   - Add trend charts/history filters for eval runs.
-- **Question templates / prompt starters**
-  - Quick buttons for common grounded questions (summarize, key dates, policy).
+- **Copy/share link for selected source**
+  - Quick copy of original-file page link from source cards.
 
 ## Priority 2 - RAG quality
 - **Stronger evaluation**
@@ -33,15 +33,16 @@ This roadmap focuses on making DocuMind more useful in the real world and better
 - **PII warning / deployment guidance**
 - **Secret hygiene** (keep `.env` local, rotate exposed keys)
 
-## Suggested next implementation (Step 30)
+## Suggested next implementation (Step 31)
 
-**Question templates / prompt starters**
+**Real server-side upload progress (SSE/polling)**
 
 Why this is a strong next step:
-- Low-risk UI addition that helps new users ask useful grounded questions immediately.
-- No backend/API changes required.
+- OCR/embedding time varies a lot; real stage events are more trustworthy than client-side estimates.
+- Teaches async job/progress patterns while keeping `/upload` simple.
 
 Suggested scope:
-- Add a few clickable prompt chips (e.g. "Summarize this document", "List key dates", "What are the main rules?").
-- Clicking fills the question box and focuses it (does not auto-ask).
-- Keep answers grounded; templates are only question starters.
+- Add a lightweight upload job/progress endpoint (SSE or polling) keyed by upload/job id.
+- Emit stages: received -> extracting/OCR -> chunking/embedding -> storing -> done/error.
+- Keep existing `POST /api/v1/upload` working as-is (backward compatible).
+- Update UI to consume real events when available.
