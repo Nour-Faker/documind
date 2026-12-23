@@ -39,6 +39,7 @@ This repo is intentionally built step by step so you can follow how a simple RAG
 | 26. Drag-and-drop upload | Drop a single PDF/TXT/MD file onto the upload zone | `step/26-drag-drop-upload` | `43fc30a` | Done |
 | 27. Upload stage feedback | Show upload stage checklist and elapsed time during indexing | `step/27-upload-stage-feedback` | `0c85b2c` | Done |
 | 28. Session export | Copy/download a chat session as Markdown | `step/28-session-export` | `69bea5c` | Done |
+| 29. Keyboard shortcuts | Ctrl/Cmd+Enter to ask, Esc to stop, focus question after upload | `step/29-keyboard-shortcuts` | _pending_ | In progress |
 
 ## What each step means (learning)
 
@@ -175,6 +176,11 @@ This repo is intentionally built step by step so you can follow how a simple RAG
 **Human problem:** useful grounded conversations should be portable for saving/sharing.
 **RAG/engineering concepts:** reusing structured Markdown formatting, client-side blob/file download.
 **Key additions:** Copy chat / Export .md buttons, session Markdown builder (role/timestamp/grounded status + doc association), shared download helper; no API contract change.
+
+### Step 29 - Keyboard shortcuts
+**Human problem:** repeated ask/stop interactions are faster with keyboard control.
+**RAG/engineering concepts:** document-level keydown handling, state-aware shortcut gating, focus management.
+**Key additions:** Ctrl/Cmd+Enter to ask, Escape to stop in-flight request, auto-focus question after upload, footer shortcut hint; no API contract change.
 
 ## Branch / milestone convention
 

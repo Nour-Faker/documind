@@ -3,14 +3,14 @@
 This roadmap focuses on making DocuMind more useful in the real world and better for learning RAG.
 
 ## Priority 1 - Real user value (recommended next)
-- **Keyboard shortcuts** (best next step)
-  - Why: frequent ask/upload actions benefit from quick keyboard access.
-  - Learn: keyboard event handling, focus management, avoiding conflicts with inputs.
-  - Scope: Ctrl/Cmd+Enter to ask, Escape to stop, focus question input after upload.
-- **Real server-side upload progress**
-  - Evolve stage feedback to real progress via SSE/polling for large files.
+- **Real server-side upload progress** (best next step)
+  - Why: large/scanned files still show coarse stage feedback; real progress is more trustworthy.
+  - Learn: SSE/polling for ingestion status, server-side stage reporting.
+  - Scope: optional progress events from upload pipeline; keep `/upload` backward-compatible.
 - **Eval dashboard polish**
   - Add trend charts/history filters for eval runs.
+- **Question templates / prompt starters**
+  - Quick buttons for common grounded questions (summarize, key dates, policy).
 
 ## Priority 2 - RAG quality
 - **Stronger evaluation**
@@ -33,16 +33,15 @@ This roadmap focuses on making DocuMind more useful in the real world and better
 - **PII warning / deployment guidance**
 - **Secret hygiene** (keep `.env` local, rotate exposed keys)
 
-## Suggested next implementation (Step 29)
+## Suggested next implementation (Step 30)
 
-**Keyboard shortcuts**
+**Question templates / prompt starters**
 
 Why this is a strong next step:
-- Small, low-risk UX improvement for daily use.
-- No API contract change; easy to verify.
+- Low-risk UI addition that helps new users ask useful grounded questions immediately.
+- No backend/API changes required.
 
 Suggested scope:
-- Ctrl/Cmd+Enter in the question box (or anywhere on the page) triggers Ask when not in flight.
-- Escape triggers Stop when a request is in flight.
-- Focus the question input after a successful upload.
-- Show a short hint in the UI/footer documenting the shortcuts.
+- Add a few clickable prompt chips (e.g. "Summarize this document", "List key dates", "What are the main rules?").
+- Clicking fills the question box and focuses it (does not auto-ask).
+- Keep answers grounded; templates are only question starters.

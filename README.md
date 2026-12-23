@@ -248,7 +248,7 @@ Restart the API and **re-index documents** after changing embedding provider/mod
 - `error`: provider/generation failure detail
 
 The web UI uses this endpoint by default; uncheck **Stream answer** to call the plain JSON endpoint.
-Use **Stop** to cancel an in-flight request and **Regenerate** to rerun the last question. The UI shows elapsed time and streamed chunk/character counts, can auto-scroll while streaming, and can copy or export the latest answer (plain text or Markdown with citations).
+Use **Stop** to cancel an in-flight request and **Regenerate** to rerun the last question. The UI shows elapsed time and streamed chunk/character counts, can auto-scroll while streaming, and can copy or export the latest answer (plain text or Markdown with citations). Shortcuts: **Ctrl/Cmd+Enter** to ask, **Esc** to stop.
 
 ### Source details (inspectable evidence)
 
@@ -325,6 +325,7 @@ This repo is intentionally built as milestones (branches + commits):
 - Step 26: drag-and-drop upload
 - Step 27: upload stage feedback (stage checklist + elapsed time)
 - Step 28: session export (copy/download chat as Markdown)
+- Step 29: keyboard shortcuts (Ctrl/Cmd+Enter ask, Esc stop, focus after upload)
 
 See the full log in `docs/TRACEABILITY.md`.
 
