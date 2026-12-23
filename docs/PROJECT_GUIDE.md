@@ -86,6 +86,11 @@ Open:
 ### Upload a document
 `POST /api/v1/upload` (multipart form field: `file`)
 
+- Supports PDF, TXT, and MD uploads.
+- PDFs use pypdf text extraction first, then OCR fallback for scanned/image-only pages (requires Tesseract + Poppler installed).
+- Optional `upload_id` query param enables progress tracking: `POST /api/v1/upload?upload_id=<id>`.
+- Progress endpoints (for UI/SSE clients): `GET /api/v1/upload/progress/{upload_id}` and `GET /api/v1/upload/progress/{upload_id}/stream`.
+
 Returns a `doc_id` used for questions.
 
 ### Ask a question

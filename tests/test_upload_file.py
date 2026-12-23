@@ -12,6 +12,8 @@ def test_upload_stores_and_serves_original_file(tmp_path, monkeypatch):
     monkeypatch.setattr(upload, "extract_text_from_bytes", lambda content, filename="x.pdf": ("[[PAGE 1]]\nHello world", 1, False))
     monkeypatch.setattr(upload, "chunk_text", lambda text: [{"text": "Hello world", "chunk_index": 0, "page_number": 1}])
     stored = {}
+    progress = []
+    monkeypatch.setattr(upload, "set_progress", lambda job_id, **kw: progress.append((job_id, kw["stage"], kw["status"])) )
 
     def fake_store(doc_id, chunks, source_filename="", **kwargs):
         stored[doc_id] = {"chunks": list(chunks), "source_filename": source_filename, "meta": kwargs}
@@ -21,12 +23,13 @@ def test_upload_stores_and_serves_original_file(tmp_path, monkeypatch):
     monkeypatch.setattr(upload, "delete_collection", lambda doc_id: stored.pop(doc_id, None) is not None)
 
     with TestClient(app) as client:
-        resp = client.post("/api/v1/upload", files={"file": ("guide.pdf", b"%PDF-1.4 fake", "application/pdf")})
+        resp = client.post("/api/v1/upload?upload_id=test-job-1", files={"file": ("guide.pdf", b"%PDF-1.4 fake", "application/pdf")})
         assert resp.status_code == 201
         doc_id = resp.json()["doc_id"]
         assert stored[doc_id]["meta"]["file_type"] == "pdf"
         assert stored[doc_id]["meta"]["pages"] == 1
         assert stored[doc_id]["meta"]["ocr_used"] is False
+        assert any(job_id == "test-job-1" and stage == "done" and status == "done" for job_id, stage, status in progress)
 
         file_resp = client.get(f"/api/v1/documents/{doc_id}/file")
         assert file_resp.status_code == 200
