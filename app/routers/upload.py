@@ -3,7 +3,7 @@ from uuid import uuid4
 from fastapi import APIRouter, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 
-from app.models import DocumentInfo, DocumentListResponse, UploadResponse
+from app.models import DocumentDetail, DocumentInfo, DocumentListResponse, UploadResponse
 from app.services.chunker import chunk_text
 from app.services.file_store import (
     content_type_for,
@@ -13,7 +13,7 @@ from app.services.file_store import (
     save_upload,
 )
 from app.services.pdf import extract_text_from_bytes
-from app.services.retriever import delete_collection, list_documents, store_chunks
+from app.services.retriever import delete_collection, get_document_detail, list_documents, store_chunks
 
 router = APIRouter()
 
@@ -109,6 +109,14 @@ def get_document_file(doc_id: str):
         filename=path.name,
         content_disposition_type="inline",
     )
+
+
+@router.get("/documents/{doc_id}/details", response_model=DocumentDetail)
+def get_document_details(doc_id: str):
+    detail = get_document_detail(doc_id)
+    if not detail:
+        raise HTTPException(status_code=404, detail="Document not found.")
+    return DocumentDetail(**detail)
 
 
 @router.delete("/documents/{doc_id}")

@@ -53,6 +53,11 @@
     .doc .name { font-weight:600; }
     .doc .id { color:var(--muted); font-size:11px; word-break: break-all; }
     .doc button { padding:6px 10px; font-size:12px; }
+    .doc-detail { border:1px solid #2e3358; border-top:0; border-radius:0 0 8px 8px; background:#0f1124; padding:10px 12px; margin:-4px 0 8px; font-size:12px; }
+    .doc-detail .detail-head { display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:8px; }
+    .doc-detail .detail-chunk { border-top:1px solid #262a48; padding:8px 0; }
+    .doc-detail .detail-chunk-text { color:#d8daea; white-space:pre-wrap; margin-top:4px; line-height:1.45; max-height:120px; overflow:auto; }
+    .doc-detail a { color:#8b7cf6; }
     .chat { margin-top: 10px; border:1px solid #2e3358; background:#12142a; border-radius:10px; padding:10px; max-height: 260px; overflow:auto; display:flex; flex-direction:column; gap:8px; }
     .msg { padding:8px 10px; border-radius:10px; font-size:13px; line-height:1.45; white-space:pre-wrap; }
     .msg.user { background:#24305a; align-self:flex-end; max-width:92%; }
@@ -204,6 +209,7 @@ let sessionsCache = [];
 let lastAnswerText = '';
 let lastAnswerData = null;
 let lastAnswerQuestion = '';
+const docDetailPanels = {};
 
 function setStatus(el, msg, kind) {
   el.textContent = msg || '';
@@ -365,7 +371,7 @@ function updateAskMetrics(extra) {
   const elapsed = askStartedAt ? formatElapsed(performance.now() - askStartedAt) : '0.0s';
   const parts = [elapsed];
   if (askMetricExtra) parts.push(askMetricExtra);
-  $('askMetrics').textContent = parts.join(' ? ');
+  $('askMetrics').textContent = parts.join('\u2022');
 }
 
 function startAskMetrics() {
@@ -477,7 +483,7 @@ function renderChat(messages) {
 function formatSessionMeta(s) {
   const count = s.message_count ?? 0;
   const when = s.updated_at ? new Date(s.updated_at).toLocaleString() : '';
-  return when ? `${count} msgs ? ${when}` : `${count} msgs`;
+  return when ? `${count} msgs \u2022 ${when}` : `${count} msgs`;
 }
 
 function renderSessionOptions(preferredSessionId) {
@@ -550,10 +556,57 @@ function docMetaLine(d) {
     const dt = new Date(d.created_at);
     if (!Number.isNaN(dt.getTime())) parts.push(`indexed ${dt.toLocaleString()}`);
   }
-  return parts.join(' ? ');
+  return parts.join('\u2022');
+}
+
+function docDetailHtml(d) {
+  const fileLink = d.original_file_url
+    ? `<a href="${escapeHtml(d.original_file_url)}" target="_blank" rel="noopener">Open original file</a>`
+    : '<span class="muted">Original file not available for this document.</span>';
+  const previews = (d.chunk_previews || []).map(c => `
+    <div class="detail-chunk">
+      <div class="muted">Chunk ${c.chunk_index}${c.page_number !== null && c.page_number !== undefined ? ' \u2022 page ' + c.page_number : ''}</div>
+      <div class="detail-chunk-text">${escapeHtml(c.text_preview || '')}</div>
+    </div>`).join('');
+  const more = d.chunks_stored > (d.chunk_previews || []).length
+    ? `<div class="muted" style="margin-top:8px;">Showing ${(d.chunk_previews || []).length} of ${d.chunks_stored} chunks.</div>`
+    : '';
+  return `
+    <div class="detail-head">
+      <div>
+        <strong>${escapeHtml(d.filename)}</strong>
+        <div class="muted" style="margin-top:4px;">${escapeHtml(docMetaLine(d))}</div>
+      </div>
+      <div>${fileLink}</div>
+    </div>
+    <div class="muted" style="margin-bottom:6px;">Stored chunk preview:</div>
+    ${previews || '<div class="muted">No stored chunks found.</div>'}
+    ${more}`;
+}
+
+async function toggleDocDetail(docId, btn) {
+  const panel = docDetailPanels[docId];
+  if (!panel) return;
+  if (panel.style.display !== 'none') {
+    panel.style.display = 'none';
+    btn.textContent = 'Details';
+    return;
+  }
+  btn.textContent = 'Hide';
+  panel.style.display = 'block';
+  panel.innerHTML = '<div class="muted">Loading details...</div>';
+  try {
+    const res = await fetch('/api/v1/documents/' + encodeURIComponent(docId) + '/details');
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || 'Failed to load details');
+    panel.innerHTML = docDetailHtml(data);
+  } catch (e) {
+    panel.innerHTML = '<div class="status err">Could not load details: ' + escapeHtml(e.message) + '</div>';
+  }
 }
 
 async function loadDocs(selectId) {
+  for (const key of Object.keys(docDetailPanels)) delete docDetailPanels[key];
   try {
     const res = await fetch('/api/v1/documents');
     const data = await res.json();
@@ -577,11 +630,19 @@ async function loadDocs(selectId) {
         </div>
         <div class="row" style="flex:0 0 auto; gap:6px;">
           <button class="secondary" data-use="${escapeHtml(d.doc_id)}">Use</button>
+          <button class="secondary" data-details="${escapeHtml(d.doc_id)}">Details</button>
           <button class="secondary" data-del="${escapeHtml(d.doc_id)}">Delete</button>
         </div>`;
       docsEl.appendChild(row);
+
+      const panel = document.createElement('div');
+      panel.className = 'doc-detail';
+      panel.style.display = 'none';
+      docsEl.appendChild(panel);
+      docDetailPanels[d.doc_id] = panel;
     }
     docsEl.querySelectorAll('[data-use]').forEach(btn => btn.onclick = async () => { docSelect.value = btn.dataset.use; await loadSessions(docSelect.value); });
+    docsEl.querySelectorAll('[data-details]').forEach(btn => btn.onclick = () => toggleDocDetail(btn.dataset.details, btn));
     docsEl.querySelectorAll('[data-del]').forEach(btn => btn.onclick = () => deleteDoc(btn.dataset.del));
     await loadSessions(docSelect.value, sessionSelect.value);
   } catch (e) {
@@ -842,7 +903,7 @@ function buildMarkdownExport() {
       bits.push(`chunk ${s.chunk_index}`);
       if (s.rank) bits.push(`rank ${s.rank}`);
       const url = docSelect.value ? `/api/v1/documents/${encodeURIComponent(docSelect.value)}/file${(s.source || '').toLowerCase().endsWith('.pdf') && s.page_number ? '#page=' + encodeURIComponent(s.page_number) : ''}` : '';
-      lines.push(`${i + 1}. ${bits.join(' ? ')}${url ? ` ([Open original](${url}))` : ''}`);
+      lines.push(`${i + 1}. ${bits.join('\u2022')}${url ? ` ([Open original](${url}))` : ''}`);
       if (s.selection_reasons && s.selection_reasons.length) {
         lines.push(`   - Why selected: ${s.selection_reasons.join('; ')}`);
       }

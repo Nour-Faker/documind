@@ -34,6 +34,7 @@ This repo is intentionally built step by step so you can follow how a simple RAG
 | 21. Document metadata view | Expose and show document indexing metadata in API/UI | `step/21-document-metadata-view` | `c419985` | Done |
 | 22. Streaming UX polish | Improve streaming usability with copy, auto-scroll, and clearer partial/stopped state | `step/22-streaming-ux-polish` | `c902e36` | Done |
 | 23. Answer export | Copy/download latest answer as Markdown with citations | `step/23-answer-export` | `3ce3624` | Done |
+| 24. Document detail panel | Expandable per-document metadata + chunk preview panel with original-file link | `step/24-document-detail-panel` | _pending_ | In progress |
 
 ## What each step means (learning)
 
@@ -145,6 +146,11 @@ This repo is intentionally built step by step so you can follow how a simple RAG
 **Human problem:** grounded answers are useful beyond the browser, but users need a portable format that keeps citations.
 **RAG/engineering concepts:** exporting structured answers + provenance, client-side file/blob download.
 **Key additions:** Copy Markdown / Download .md, source metadata + original links, clear partial-answer export state; no API contract change.
+
+### Step 24 - Document detail panel
+**Human problem:** users need to inspect what was actually indexed before trusting an answer.
+**RAG/engineering concepts:** chunk-level introspection, detail endpoints, preview/limit design.
+**Key additions:** `GET /documents/{doc_id}/details` (`DocumentDetail`, `DocumentChunkPreview`), `get_document_detail()` service, expandable Details panel in document cards, tests.
 
 ## Branch / milestone convention
 

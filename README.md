@@ -15,6 +15,7 @@ It is built to solve a real problem: **document overload**. Instead of reading l
 - **Streaming answers (SSE)**: watch the answer appear token by token in the UI or through `/api/v1/ask/stream`, with stop/regenerate controls, elapsed time, auto-scroll, and copy-answer.
 - **Inspectable citations**: expand/copy source chunks, click citations to jump to evidence, read why each chunk was selected, and open the original PDF page.
 - **Document ingestion**: PDF/TXT/MD upload. PDFs use native extraction first, then OCR fallback for scanned/image-only pages. Original files are stored locally so citations can link back to the source page.
+- **Document metadata & details**: list file type, pages, OCR/original-file status, indexed time, and expand a Details panel to preview stored chunks.
 - **Local/private by default**: runs with local ChromaDB and local models (Ollama by default; Hugging Face optional).
 - **Simple interfaces**: web UI at `/`, Swagger docs at `/docs`, JSON API under `/api/v1`.
 - **Traceable project**: built in milestone steps/branches (see `docs/TRACEABILITY.md`).
@@ -207,6 +208,7 @@ Restart the API and **re-index documents** after changing embedding provider/mod
 - `POST /api/v1/ask` - ask a grounded question about one indexed document (optionally with `session_id`)
 - `POST /api/v1/ask/stream` - same request body, streamed answer as Server-Sent Events
 - `GET /api/v1/documents` - list indexed documents
+- `GET /api/v1/documents/{doc_id}/details` - document metadata + stored chunk previews + original-file link
 - `GET /api/v1/documents/{doc_id}/file` - open/download the original uploaded file (PDF page links use this)
 - `DELETE /api/v1/documents/{doc_id}` - delete an indexed document and its stored file
 - `POST /api/v1/sessions` - create a chat session for a document
@@ -318,6 +320,7 @@ This repo is intentionally built as milestones (branches + commits):
 - Step 21: document metadata view (type/pages/OCR/original-file/indexed time)
 - Step 22: streaming UX polish (copy answer, auto-scroll, clearer stopped/partial state)
 - Step 23: answer export (copy/download Markdown with citations)
+- Step 24: document detail panel (metadata + chunk previews)
 
 See the full log in `docs/TRACEABILITY.md`.
 

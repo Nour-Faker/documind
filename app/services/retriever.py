@@ -2,7 +2,7 @@
 import os
 import sqlite3
 from datetime import datetime, timezone
-from typing import Dict, List
+from typing import Dict, List, Optional
 
 from app.services.embedder import embed_query, embed_texts
 
@@ -263,9 +263,29 @@ def _list_collection_names() -> List[str]:
         return []
 
 
-def list_documents() -> List[Dict]:
+def _doc_info_from_meta(doc_id: str, count: int, m: Dict) -> Dict:
     from app.services.file_store import find_upload
 
+    m = m or {}
+    filename = m.get("source") or "unknown"
+    file_type = m.get("file_type")
+    if not file_type and isinstance(filename, str) and "." in filename:
+        file_type = filename.rsplit(".", 1)[-1].lower()
+    pages = m.get("pages")
+    ocr_used = m.get("ocr_used")
+    return {
+        "doc_id": doc_id,
+        "filename": filename,
+        "chunks_stored": count,
+        "created_at": m.get("created_at", ""),
+        "file_type": file_type,
+        "pages": int(pages) if pages is not None and str(pages).strip() != "" else None,
+        "ocr_used": bool(ocr_used) if ocr_used is not None else None,
+        "has_original_file": find_upload(doc_id) is not None,
+    }
+
+
+def list_documents() -> List[Dict]:
     docs: Dict[str, Dict] = {}
     for name in _list_collection_names():
         try:
@@ -274,24 +294,8 @@ def list_documents() -> List[Dict]:
             meta = collection.get(limit=1, include=["metadatas"])
             metadatas = (meta.get("metadatas") or [])
             m = metadatas[0] if metadatas else {}
-            m = m or {}
             doc_id = m.get("doc_id") or _doc_id_from_collection_name(name)
-            filename = m.get("source") or "unknown"
-            file_type = m.get("file_type")
-            if not file_type and isinstance(filename, str) and "." in filename:
-                file_type = filename.rsplit(".", 1)[-1].lower()
-            pages = m.get("pages")
-            ocr_used = m.get("ocr_used")
-            docs[doc_id] = {
-                "doc_id": doc_id,
-                "filename": filename,
-                "chunks_stored": count,
-                "created_at": m.get("created_at", ""),
-                "file_type": file_type,
-                "pages": int(pages) if pages is not None and str(pages).strip() != "" else None,
-                "ocr_used": bool(ocr_used) if ocr_used is not None else None,
-                "has_original_file": find_upload(doc_id) is not None,
-            }
+            docs[doc_id] = _doc_info_from_meta(doc_id, count, m)
         except Exception as e:
             # Don't let one broken/legacy collection break the whole list.
             print(f"[list_documents] skipping collection {name!r}: {e}")
@@ -299,6 +303,40 @@ def list_documents() -> List[Dict]:
 
     # newest first when timestamps are present
     return sorted(docs.values(), key=lambda d: d.get("created_at", ""), reverse=True)
+
+
+def get_document_detail(doc_id: str, preview_limit: int = 6, preview_chars: int = 260) -> Optional[Dict]:
+    """Return document metadata plus a small preview of stored chunks, or None if missing."""
+    try:
+        collection = get_collection(doc_id)
+    except Exception:
+        return None
+
+    count = collection.count()
+    data = collection.get(include=["documents", "metadatas"])
+    texts = data.get("documents") or []
+    metas = data.get("metadatas") or []
+    first_meta = metas[0] if metas else {}
+    info = _doc_info_from_meta(doc_id, count, first_meta)
+    if info["has_original_file"]:
+        info["original_file_url"] = f"/api/v1/documents/{doc_id}/file"
+    else:
+        info["original_file_url"] = None
+
+    pairs = []
+    for text, meta in zip(texts, metas):
+        meta = meta or {}
+        pairs.append((meta.get("chunk_index", 0), meta.get("page_number"), text or ""))
+    pairs.sort(key=lambda item: int(item[0] or 0))
+    info["chunk_previews"] = [
+        {
+            "chunk_index": int(idx or 0),
+            "page_number": int(page) if page is not None and str(page).strip() != "" else None,
+            "text_preview": (text[:preview_chars] + ("..." if len(text) > preview_chars else "")).strip(),
+        }
+        for idx, page, text in pairs[: max(preview_limit, 0)]
+    ]
+    return info
 
 
 def delete_collection(doc_id: str) -> bool:

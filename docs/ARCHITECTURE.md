@@ -90,7 +90,7 @@ It is intentionally local-first and explicit (no black-box RAG framework orchest
 | Reranker | `app/services/reranker.py` | Cross-encoder reranks candidate chunks by (question, chunk) relevance. |
 | Chat store | `app/services/chat_store.py` | SQLite-backed per-document chat sessions/messages for follow-up context, with rename and clear-messages operations. |
 | Schemas | `app/models.py` | Pydantic request/response contracts and API validation. |
-| Web UI | `app/static/index.html` | Static UI for upload/list/ask/delete, chat sessions (create/rename/clear/delete/filter, recency-sorted), streaming answers (stop/regenerate/timing/copy/auto-scroll), inspectable sources with original-file links, document metadata, and Markdown answer export. |
+| Web UI | `app/static/index.html` | Static UI for upload/list/ask/delete, chat sessions (create/rename/clear/delete/filter, recency-sorted), streaming answers (stop/regenerate/timing/copy/auto-scroll), inspectable sources with original-file links, document metadata/detail panel, and Markdown answer export. |
 | Evaluation | `eval/run_eval.py`, `eval/gold_clinic.json`, `eval/make_dashboard.py` | Runs API-level eval cases, saves reports/history, generates markdown dashboard. |
 | Tests/CI | `tests/*`, `.github/workflows/ci.yml` | Unit tests for core retrieval/chunking/chat logic; CI runs pytest on push/PR. |
 
@@ -194,7 +194,7 @@ Endpoints: `POST /api/v1/ask` (JSON) and `POST /api/v1/ask/stream` (SSE)
 - **Session-aware follow-ups**: chat history is used for follow-up understanding, but document chunks remain the evidence.
 - **Streaming without changing RAG**: retrieval/reranking happen before the stream; only generation is incremental. The final `done` event keeps the same contract as `/ask`.
 - **Client-side stream control**: the UI uses `AbortController` to stop requests and can regenerate the last question without changing API contracts.
-- **Document metadata**: upload stores file type/pages/OCR metadata in Chroma chunk metadata; `/documents` combines it with local file-store presence (`has_original_file`).
+- **Document metadata**: upload stores file type/pages/OCR metadata in Chroma chunk metadata; `/documents` combines it with local file-store presence (`has_original_file`), and `/documents/{doc_id}/details` adds a preview of stored chunks.
 - **Local-first**: Ollama + local Chroma keep data on-machine by default.
 - **Provider abstraction by env vars**: swap Ollama/Hugging Face without changing API shape.
 - **Lazy imports for heavy deps**: avoids import-time failures and keeps lightweight unit tests/CI possible.
