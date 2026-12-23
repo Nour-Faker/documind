@@ -40,7 +40,7 @@ This repo is intentionally built step by step so you can follow how a simple RAG
 | 27. Upload stage feedback | Show upload stage checklist and elapsed time during indexing | `step/27-upload-stage-feedback` | `0c85b2c` | Done |
 | 28. Session export | Copy/download a chat session as Markdown | `step/28-session-export` | `69bea5c` | Done |
 | 29. Keyboard shortcuts | Ctrl/Cmd+Enter to ask, Esc to stop, focus question after upload | `step/29-keyboard-shortcuts` | `fdefcd8` | Done |
-| 30. Question templates | Clickable prompt starters that prefill common grounded questions | `step/30-prompt-starters` | _pending_ | In progress |
+| 30. Question templates | Clickable prompt starters that prefill common grounded questions | `step/30-prompt-starters` | `3b461e5` | Done |
 
 ## What each step means (learning)
 
