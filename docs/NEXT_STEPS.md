@@ -3,14 +3,14 @@
 This roadmap focuses on making DocuMind more useful in the real world and better for learning RAG.
 
 ## Priority 1 - Real user value (recommended next)
-- **Upload progress / ingestion feedback** (best next step)
-  - Why: PDF OCR/embedding can take time, and users need to know what stage is running.
-  - Learn: client-side progress stages vs. server streaming status.
-  - Scope: show extraction/OCR/indexing stages in the upload status, optional server progress events.
-- **Session export**
-  - Copy/download an entire chat session as Markdown.
+- **Session export** (best next step)
+  - Why: users often want to save/share an entire grounded conversation.
+  - Learn: formatting structured chat history, reusing Markdown export helpers.
+  - Scope: copy/download a session's messages (and citations where available) as Markdown.
 - **Keyboard shortcuts**
   - Ctrl/Cmd+Enter to ask, focus question input after upload.
+- **Real server-side upload progress**
+  - Evolve stage feedback to real progress via SSE/polling for large files.
 
 ## Priority 2 - RAG quality
 - **Stronger evaluation**
@@ -33,15 +33,16 @@ This roadmap focuses on making DocuMind more useful in the real world and better
 - **PII warning / deployment guidance**
 - **Secret hygiene** (keep `.env` local, rotate exposed keys)
 
-## Suggested next implementation (Step 27)
+## Suggested next implementation (Step 28)
 
-**Upload stage feedback**
+**Session export (Markdown)**
 
 Why this is a strong next step:
-- Uploads (especially scanned PDFs with OCR) can be slow; clearer stage feedback reduces uncertainty.
-- Can start UI-only with timed status updates and later evolve to real server progress.
+- Chat sessions are persistent and manageable; exporting one makes them portable.
+- Reuses the Markdown export pattern from Step 23, low risk.
 
 Suggested scope:
-- Show explicit "Reading file -> Extracting text / OCR -> Chunking & embedding -> Saving" stages in the upload status.
-- Keep success/error behavior and the `/api/v1/upload` contract unchanged.
-- Avoid misleading fake percentages; show stage labels only.
+- Add a "Export chat" button in the session controls.
+- Fetch `GET /api/v1/sessions/{id}` and format messages with roles/timestamps/grounded flags as Markdown.
+- Offer Copy Markdown and Download .md (or a single download action with status).
+- Keep UI-only (no API contract change).
