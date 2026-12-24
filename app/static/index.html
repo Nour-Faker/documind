@@ -884,6 +884,7 @@ async function uploadFile(file) {
   const startedAt = performance.now();
   let stage = 0;
   let lastProgressAt = 0;
+  let finished = false;
   const uploadId = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : `up_${Date.now()}_${Math.random().toString(16).slice(2)}`;
   renderUploadStages(['active', 'pending', 'pending']);
   setStatus(uploadStatus, `Preparing ${file.name}...`, '');
@@ -894,52 +895,87 @@ async function uploadFile(file) {
   }, 1000);
 
   let es = null;
-  const closeProgress = () => { if (es) { try { es.close(); } catch (e) {} es = null; } };
-  try {
-    if (window.EventSource) {
-      es = new EventSource(`/api/v1/upload/progress/${encodeURIComponent(uploadId)}/stream`);
-      es.onmessage = (evt) => {
-        try {
-          const progress = JSON.parse(evt.data);
-          lastProgressAt = performance.now();
-          const mapped = applyUploadProgress(progress, startedAt);
-          if (mapped >= 0) stage = Math.max(stage, mapped);
-          if (progress.status === 'done' || progress.status === 'error') { closeProgress(); }
-        } catch (e) {}
-      };
-      es.onerror = () => { /* ignore transient SSE errors; upload POST is source of truth */ };
-    }
-  } catch (e) { closeProgress(); }
-
-  try {
-    const fd = new FormData();
-    fd.append('file', file);
-    // optimistic local stage until server events arrive
-    if (stage === 0) {
-      stage = 1;
-      renderUploadStages(['done', 'active', 'pending'], 'extracting text / OCR / embedding...');
-      setStatus(uploadStatus, `Uploading and processing ${file.name}... (first run may download models)`, '');
-    }
-    const res = await fetch(`/api/v1/upload?upload_id=${encodeURIComponent(uploadId)}`, { method: 'POST', body: fd });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.detail || JSON.stringify(data));
+  let pollTimer = null;
+  const closeProgress = () => {
+    if (es) { try { es.close(); } catch (e) {} es = null; }
+    if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+  };
+  const applyProgress = (progress) => {
+    lastProgressAt = performance.now();
+    const mapped = applyUploadProgress(progress, startedAt);
+    if (mapped >= 0) stage = Math.max(stage, mapped);
+    return progress;
+  };
+  const finalizeSuccess = async (progress) => {
+    if (finished) return;
+    finished = true;
     closeProgress();
     stage = 2;
     renderUploadStages(['done', 'done', 'active'], 'saving and refreshing list...');
     setStatus(uploadStatus, 'Saving index and refreshing list...', '');
-    await loadDocs(data.doc_id);
+    await loadDocs(progress.doc_id || null);
     $('question').focus();
     renderUploadStages(['done', 'done', 'done']);
-    setStatus(uploadStatus, `Indexed: ${data.filename}\nDoc ID: ${data.doc_id}\nChunks: ${data.chunks_stored}\nElapsed: ${formatElapsed(performance.now() - startedAt)}`, 'ok');
-  } catch (e) {
+    const chunks = progress.chunks_stored !== undefined ? `\nChunks: ${progress.chunks_stored}` : '';
+    setStatus(uploadStatus, `Indexed: ${progress.filename || file.name}\nDoc ID: ${progress.doc_id || ''}${chunks}\nElapsed: ${formatElapsed(performance.now() - startedAt)}`, 'ok');
+  };
+  const finalizeError = (message) => {
+    if (finished) return;
+    finished = true;
     closeProgress();
     const states = ['pending', 'pending', 'pending'];
-    for (let i = 0; i <= stage; i++) states[i] = i === stage ? 'err' : 'done';
+    for (let i = 0; i <= Math.min(stage, 2); i++) states[i] = i === stage ? 'err' : 'done';
     renderUploadStages(states);
-    setStatus(uploadStatus, `Upload failed after ${formatElapsed(performance.now() - startedAt)}: ${e.message}`, 'err');
+    setStatus(uploadStatus, `Upload failed after ${formatElapsed(performance.now() - startedAt)}: ${message}`, 'err');
+  };
+  const startPolling = () => {
+    if (pollTimer) return;
+    pollTimer = setInterval(async () => {
+      try {
+        const res = await fetch(`/api/v1/upload/progress/${encodeURIComponent(uploadId)}`);
+        if (!res.ok) return;
+        const progress = applyProgress(await res.json());
+        if (progress.status === 'done') await finalizeSuccess(progress);
+        else if (progress.status === 'error') finalizeError(progress.message || 'Upload failed.');
+      } catch (e) {}
+    }, 800);
+  };
+
+  try {
+    const fd = new FormData();
+    fd.append('file', file);
+    const res = await fetch(`/api/v1/upload?upload_id=${encodeURIComponent(uploadId)}&background=true`, { method: 'POST', body: fd });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.detail || JSON.stringify(data));
+
+    if (res.status === 201) {
+      await finalizeSuccess({ doc_id: data.doc_id, filename: data.filename, chunks_stored: data.chunks_stored });
+      return;
+    }
+
+    // 202: ingestion runs in a background worker; follow durable progress.
+    if (stage === 0) {
+      stage = 1;
+      renderUploadStages(['done', 'active', 'pending'], 'queued / extracting text...');
+      setStatus(uploadStatus, `Processing ${file.name} on the server... (first run may download models)`, '');
+    }
+    if (window.EventSource) {
+      es = new EventSource(`/api/v1/upload/progress/${encodeURIComponent(uploadId)}/stream`);
+      es.onmessage = async (evt) => {
+        try {
+          const progress = applyProgress(JSON.parse(evt.data));
+          if (progress.status === 'done') await finalizeSuccess(progress);
+          else if (progress.status === 'error') finalizeError(progress.message || 'Upload failed.');
+        } catch (e) {}
+      };
+      es.onerror = () => { startPolling(); };
+    } else {
+      startPolling();
+    }
+  } catch (e) {
+    finalizeError(e.message);
   } finally {
     clearInterval(ticker);
-    closeProgress();
     btn.disabled = false;
   }
 }

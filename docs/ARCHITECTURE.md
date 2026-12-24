@@ -194,7 +194,7 @@ Endpoints: `POST /api/v1/ask` (JSON) and `POST /api/v1/ask/stream` (SSE)
 - **Session-aware follow-ups**: chat history is used for follow-up understanding, but document chunks remain the evidence.
 - **Streaming without changing RAG**: retrieval/reranking happen before the stream; only generation is incremental. The final `done` event keeps the same contract as `/ask`.
 - **Client-side stream control**: the UI uses `AbortController` to stop requests and can regenerate the last question without changing API contracts.
-- **Upload progress**: upload route records coarse real stages (`received/extracting/chunking/storing/done|error`) in an in-memory tracker; UI consumes SSE (`/upload/progress/{id}/stream`) with POST as source of truth.
+- **Upload progress & background jobs**: upload route records stages (`queued/received/extracting/chunking/storing/done|error`) in a SQLite job store (`app/services/job_store.py`). `POST /upload?background=true` returns `202` and runs ingestion in a thread-pool worker; SSE streams revisions (`id:` + `Last-Event-ID` reconnect) with polling fallback, and jobs interrupted by a server restart are marked as errors. Omit `background=true` for the original synchronous `201` contract.
 - **Document metadata**: upload stores file type/pages/OCR metadata in Chroma chunk metadata; `/documents` combines it with local file-store presence (`has_original_file`), and `/documents/{doc_id}/details` adds a preview of stored chunks.
 - **Session/document guardrails**: API rejects `session_id` from another `doc_id` (400); UI shows session-document association and clears mismatched sessions on document switch/ask.
 - **Local-first**: Ollama + local Chroma keep data on-machine by default.

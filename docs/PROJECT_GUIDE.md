@@ -89,7 +89,8 @@ Open:
 - Supports PDF, TXT, and MD uploads.
 - PDFs use pypdf text extraction first, then OCR fallback for scanned/image-only pages (requires Tesseract + Poppler installed).
 - Optional `upload_id` query param enables progress tracking: `POST /api/v1/upload?upload_id=<id>`.
-- Progress endpoints (for UI/SSE clients): `GET /api/v1/upload/progress/{upload_id}` and `GET /api/v1/upload/progress/{upload_id}/stream`.
+- Progress endpoints (for UI/SSE clients): `GET /api/v1/upload/progress/{upload_id}`, `GET /api/v1/upload/progress/{upload_id}/stream` (supports `Last-Event-ID`), and `GET /api/v1/upload/jobs`.
+- Add `?background=true` to return `202 Accepted` immediately with `job_id`, `progress_url`, and `stream_url` while ingestion runs in a worker thread. Omit it for the original synchronous `201` behavior.
 
 Returns a `doc_id` used for questions.
 
