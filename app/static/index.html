@@ -1,219 +1,521 @@
-﻿<!doctype html>
-<html lang="en">
+<!doctype html>
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>DocuMind</title>
+  <meta name="description" content="DocuMind: local-first grounded RAG document Q&A with inspectable citations, hybrid retrieval, and streaming answers." />
+  <meta name="theme-color" content="#0b0d1a" />
+  <title>DocuMind - Grounded Document Q&amp;A</title>
   <style>
-    :root { --bg:#0f1020; --card:#181a2e; --muted:#a7a9c0; --text:#f3f4fb; --accent:#8b7cf6; --accent2:#4cc9f0; --ok:#5bd6a2; --warn:#ffcf6e; --border:#2a2d45; }
+    /* ---------- Design tokens ---------- */
+    :root {
+      --bg: #0b0d1a;
+      --bg-glow-1: #2b1e63;
+      --bg-glow-2: #0d3d5c;
+      --surface: #14172b;
+      --surface-2: #1a1e36;
+      --surface-3: #101326;
+      --elevated: #1f2442;
+      --border: #2a3052;
+      --border-strong: #3a4370;
+      --text: #f4f5fd;
+      --text-soft: #d3d7f0;
+      --muted: #98a0c4;
+      --accent: #8b7cf6;
+      --accent-strong: #a396ff;
+      --accent-2: #4cc9f0;
+      --ok: #4ade9f;
+      --warn: #f7c96b;
+      --err: #ff8fa3;
+      --shadow: 0 18px 48px rgba(3, 5, 18, 0.42);
+      --radius: 18px;
+      --radius-sm: 11px;
+      --ring: 0 0 0 3px rgba(139, 124, 246, 0.35);
+      --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Inter, sans-serif;
+      --mono: ui-monospace, "Cascadia Code", Consolas, monospace;
+    }
+    html[data-theme="light"] {
+      --bg: #f5f7fc;
+      --bg-glow-1: #e5ddff;
+      --bg-glow-2: #d6f1ff;
+      --surface: #ffffff;
+      --surface-2: #f7f8fe;
+      --surface-3: #eef0fa;
+      --elevated: #ffffff;
+      --border: #dce1f2;
+      --border-strong: #bcc5e4;
+      --text: #171b34;
+      --text-soft: #343b5c;
+      --muted: #616a90;
+      --accent: #6a56e8;
+      --accent-strong: #5642d6;
+      --accent-2: #0891c7;
+      --ok: #12865b;
+      --warn: #a56b00;
+      --err: #cf3b5c;
+      --shadow: 0 14px 36px rgba(35, 43, 91, 0.09);
+      --ring: 0 0 0 3px rgba(106, 86, 232, 0.28);
+    }
     * { box-sizing: border-box; }
-    body { margin:0; font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: radial-gradient(1200px 600px at 10% -10%, #2a1f55, transparent), var(--bg); color:var(--text); }
-    .wrap { max-width: 1180px; margin: 0 auto; padding: 28px 18px 48px; }
-    header { margin-bottom: 20px; }
-    h1 { margin:0 0 6px; font-size: 28px; letter-spacing: .2px; }
-    p.lead { margin:0; color:var(--muted); }
-    .grid { display:grid; grid-template-columns: 1fr 1.25fr; gap: 16px; margin-top: 18px; }
-    @media (max-width: 980px) { .grid { grid-template-columns: 1fr; } }
-    .card { background: linear-gradient(180deg, rgba(255,255,255,.02), rgba(255,255,255,0)), var(--card); border:1px solid var(--border); border-radius: 14px; padding: 18px; }
-    h2 { margin:0 0 12px; font-size: 16px; color:#e6e7f2; }
-    label { display:block; font-size: 13px; color:var(--muted); margin-bottom: 6px; }
-    input[type="file"], input[type="text"], textarea, select { width:100%; background:#101225; color:var(--text); border:1px solid #33375a; border-radius:10px; padding:10px 12px; font:inherit; }
-    input[type="checkbox"] { width:auto; }
-    textarea { min-height: 96px; resize: vertical; }
-    .row { display:flex; gap:10px; align-items:center; }
-    .row > * { flex:1; }
-    button { background: linear-gradient(135deg, var(--accent), #6f8ef7); color:white; border:0; padding:10px 16px; border-radius:10px; font-weight:600; cursor:pointer; }
-    button:disabled { opacity:.6; cursor:wait; }
-    button.secondary { background:#2a2f52; }
-    .muted { color:var(--muted); font-size: 13px; }
-    .status { margin-top:10px; font-size: 13px; min-height: 20px; color: var(--muted); white-space: pre-wrap; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: var(--font);
+      color: var(--text);
+      background:
+        radial-gradient(900px 460px at 8% -8%, var(--bg-glow-1), transparent 65%),
+        radial-gradient(760px 420px at 96% 4%, var(--bg-glow-2), transparent 60%),
+        var(--bg);
+      min-height: 100vh;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+    ::selection { background: rgba(139, 124, 246, 0.35); }
+    :focus-visible { outline: none; box-shadow: var(--ring); }
+    a { color: var(--accent-2); }
+
+    /* ---------- Top bar ---------- */
+    .topbar {
+      position: sticky; top: 0; z-index: 30;
+      backdrop-filter: blur(14px);
+      background: color-mix(in srgb, var(--bg) 78%, transparent);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-inner {
+      max-width: 1360px; margin: 0 auto; padding: 12px 22px;
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; text-decoration: none; color: var(--text); }
+    .brand-mark {
+      width: 38px; height: 38px; border-radius: 11px; flex: none;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      display: grid; place-items: center; color: #fff;
+      box-shadow: 0 8px 20px rgba(139, 124, 246, 0.32);
+    }
+    .brand-name { font-size: 18px; font-weight: 750; letter-spacing: -0.02em; line-height: 1.1; }
+    .brand-sub { font-size: 11px; color: var(--muted); letter-spacing: 0.02em; }
+    .topbar-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .status-pill {
+      display: inline-flex; align-items: center; gap: 7px;
+      padding: 6px 11px; border-radius: 999px; font-size: 12px; font-weight: 600;
+      background: var(--surface-2); border: 1px solid var(--border); color: var(--text-soft);
+    }
+    .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 22%, transparent); }
+    .icon-btn {
+      border: 1px solid var(--border); background: var(--surface-2); color: var(--text-soft);
+      width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; cursor: pointer;
+      transition: border-color .16s, transform .16s, color .16s;
+    }
+    .icon-btn:hover { border-color: var(--border-strong); color: var(--text); transform: translateY(-1px); }
+
+    /* ---------- Layout ---------- */
+    .wrap { max-width: 1360px; margin: 0 auto; padding: 26px 22px 56px; }
+    .hero {
+      display: flex; align-items: flex-end; justify-content: space-between; gap: 24px;
+      margin-bottom: 20px; flex-wrap: wrap;
+    }
+    .eyebrow {
+      display: inline-flex; align-items: center; gap: 8px; margin-bottom: 10px;
+      font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase;
+      color: var(--accent-2);
+    }
+    .eyebrow::before { content: ""; width: 18px; height: 2px; border-radius: 2px; background: linear-gradient(90deg, var(--accent), var(--accent-2)); }
+    h1 { margin: 0 0 8px; font-size: clamp(26px, 3.2vw, 38px); letter-spacing: -.03em; line-height: 1.15; }
+    .lead { margin: 0; color: var(--muted); max-width: 720px; font-size: 15px; }
+    .hero-badges { display: flex; gap: 8px; flex-wrap: wrap; }
+    .badge-tag {
+      font-size: 11px; font-weight: 650; padding: 6px 11px; border-radius: 999px;
+      background: var(--surface-2); border: 1px solid var(--border); color: var(--text-soft);
+      white-space: nowrap;
+    }
+    .badge-tag.accent { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); color: var(--accent-strong); }
+
+    .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 20px; }
+    .stat {
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm);
+      padding: 13px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .stat-label { font-size: 12px; color: var(--muted); font-weight: 550; }
+    .stat-value { font-size: 22px; font-weight: 750; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+    .stat-icon { width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; background: var(--surface-3); color: var(--accent-2); }
+
+    .grid { display: grid; grid-template-columns: minmax(320px, 0.9fr) minmax(0, 1.55fr); gap: 18px; align-items: start; }
+    @media (max-width: 1080px) { .grid { grid-template-columns: 1fr; } .stats { grid-template-columns: 1fr 1fr 1fr; } }
+    @media (max-width: 620px) { .stats { grid-template-columns: 1fr; } .wrap { padding: 18px 14px 44px; } }
+
+    .card {
+      background: linear-gradient(180deg, color-mix(in srgb, var(--surface-2) 55%, transparent), transparent 120px), var(--surface);
+      border: 1px solid var(--border); border-radius: var(--radius); padding: 20px;
+      box-shadow: var(--shadow);
+    }
+    .card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+    .step-num {
+      display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 8px;
+      font-size: 12px; font-weight: 750; margin-right: 9px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #fff;
+    }
+    h2 { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: -.015em; display: flex; align-items: center; }
+    h3 { margin: 20px 0 10px; font-size: 13px; font-weight: 700; color: var(--text-soft); letter-spacing: .02em; text-transform: uppercase; }
+    label { display: block; font-size: 12.5px; font-weight: 600; color: var(--text-soft); margin-bottom: 7px; }
+    .muted { color: var(--muted); font-size: 12.5px; }
+    .sep { height: 1px; background: var(--border); margin: 18px 0; }
+
+    /* ---------- Controls ---------- */
+    input[type="text"], textarea, select {
+      width: 100%; background: var(--surface-3); color: var(--text);
+      border: 1px solid var(--border-strong); border-radius: var(--radius-sm);
+      padding: 10px 12px; font: inherit; font-size: 13.5px;
+      transition: border-color .15s, background .15s;
+    }
+    input[type="text"]:hover, textarea:hover, select:hover { border-color: var(--accent); }
+    textarea { min-height: 108px; resize: vertical; line-height: 1.55; }
+    input::placeholder, textarea::placeholder { color: var(--muted); opacity: .8; }
+    .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .row > * { flex: 1; min-width: 0; }
+    .row.tight { gap: 8px; }
+    .row.auto > * { flex: 0 0 auto; }
+    button, .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+      background: linear-gradient(135deg, var(--accent), #6f8ef7); color: #fff;
+      border: 1px solid transparent; padding: 10px 16px; border-radius: var(--radius-sm);
+      font: inherit; font-size: 13.5px; font-weight: 650; cursor: pointer;
+      transition: transform .14s, filter .14s, border-color .14s, background .14s;
+    }
+    button:hover:not(:disabled), .btn:hover { filter: brightness(1.08); transform: translateY(-1px); }
+    button:disabled { opacity: .52; cursor: not-allowed; transform: none; }
+    button.secondary {
+      background: var(--surface-2); color: var(--text-soft); border-color: var(--border-strong);
+      filter: none;
+    }
+    button.secondary:hover:not(:disabled) { background: var(--elevated); border-color: var(--accent); color: var(--text); filter: none; }
+    button.mini, a.mini-link { padding: 5px 10px; font-size: 11.5px; border-radius: 8px; width: auto; }
+    a.mini-link {
+      display: inline-flex; align-items: center; text-decoration: none;
+      background: var(--surface-2); border: 1px solid var(--border-strong); color: var(--text-soft);
+      transition: border-color .14s, color .14s;
+    }
+    a.mini-link:hover { border-color: var(--accent-2); color: var(--text); }
+    .prompt-chip { border-radius: 999px !important; padding: 6px 12px !important; font-size: 11.5px !important; }
+    .prompt-chip:hover { border-color: var(--accent) !important; color: var(--accent-strong) !important; }
+    .toggle-label {
+      display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px;
+      color: var(--text-soft); cursor: pointer; margin: 0; white-space: nowrap; font-weight: 550;
+    }
+    input[type="checkbox"] { accent-color: var(--accent); width: 15px; height: 15px; cursor: pointer; }
+    .options { margin-top: 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-3); padding: 10px 13px; }
+    .options summary { cursor: pointer; font-size: 12.5px; font-weight: 650; color: var(--text-soft); list-style: none; display: flex; align-items: center; gap: 8px; }
+    .options summary::-webkit-details-marker { display: none; }
+    .options summary::before { content: "+"; color: var(--accent-2); font-weight: 800; font-size: 15px; line-height: 1; }
+    .options[open] summary::before { content: "−"; }
+    .options-body { padding-top: 12px; }
+    .options-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    @media (max-width: 520px) { .options-grid { grid-template-columns: 1fr; } }
+
+    /* ---------- Upload dropzone & stages ---------- */
+    .drop-zone {
+      border: 1.5px dashed var(--border-strong); border-radius: var(--radius-sm);
+      background: var(--surface-3); padding: 18px; text-align: center;
+      transition: border-color .16s, background .16s, transform .16s;
+    }
+    .drop-zone:hover { border-color: var(--accent); }
+    .drop-zone.dragover { border-color: var(--accent-2); background: color-mix(in srgb, var(--accent-2) 10%, var(--surface-3)); transform: scale(1.005); }
+    .drop-icon {
+      width: 42px; height: 42px; margin: 0 auto 10px; border-radius: 12px;
+      display: grid; place-items: center; background: color-mix(in srgb, var(--accent) 16%, var(--surface-2));
+      color: var(--accent-2);
+    }
+    .drop-title { font-size: 13.5px; font-weight: 650; }
+    .drop-zone .hint { color: var(--muted); font-size: 12px; margin-top: 4px; }
+    input[type="file"] { display: block; width: 100%; margin-top: 12px; font-size: 12px; color: var(--muted); }
+    input[type="file"]::file-selector-button {
+      border: 1px solid var(--border-strong); background: var(--surface-2); color: var(--text-soft);
+      border-radius: 8px; padding: 6px 11px; font: inherit; font-weight: 600; cursor: pointer; margin-right: 10px;
+    }
+    .status { margin-top: 10px; font-size: 12.5px; min-height: 18px; color: var(--muted); white-space: pre-wrap; }
     .status.ok { color: var(--ok); }
-    .status.err { color: #ff8fa3; }
-    .pill { display:inline-block; padding:3px 8px; border-radius:999px; background:#232746; color:#cfd2ee; font-size:12px; margin-right:6px; }
-    .answer { white-space: pre-wrap; line-height: 1.55; }
-    .answer.partial { border-left: 4px solid #d97706; padding-left: 10px; }
-    .drop-zone { border:1.5px dashed #3d4272; border-radius:10px; padding:12px; background:#101225; transition:border-color .15s, background .15s; }
-    .drop-zone.dragover { border-color:var(--accent2); background:#1a2140; }
-    .drop-zone .hint { color:var(--muted); font-size:12px; margin-top:6px; }
-    .stages { margin-top:10px; padding:10px 12px; border:1px solid var(--border); border-radius:10px; background:#101225; display:flex; flex-direction:column; gap:6px; }
-    .stage { font-size:12px; color:var(--muted); display:flex; align-items:center; gap:8px; }
-    .stage .badge { width:18px; text-align:center; font-weight:700; }
-    .stage.active { color:var(--text); }
-    .stage.active .badge { color:var(--accent2); }
-    .stage.done { color:var(--ok); }
-    .stage.err { color:#ff8fa3; }
-    .sources { margin-top: 14px; display:flex; flex-direction:column; gap:10px; }
-    .source { border:1px solid #30345a; background:#12142a; border-radius:10px; padding:10px 12px; scroll-margin-top: 12px; }
-    .source:target, .source.flash { box-shadow: 0 0 0 2px var(--accent2); }
-    .source .meta { font-size:12px; color:#b8bce0; margin-bottom:6px; display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
-    .source .why { font-size:12px; color:#cfd2ee; margin-top:8px; line-height:1.45; }
-    .source .why-list { margin:6px 0 0 18px; padding:0; font-size:12px; color:#b8bce0; line-height:1.45; }
-    .source .text { font-size: 13px; color:#d8daea; white-space: pre-wrap; overflow:auto; }
-    .source .text.collapsed { max-height: 110px; overflow:hidden; }
-    .source .actions { display:flex; gap:8px; margin-top:8px; flex-wrap:wrap; align-items:center; }
-    button.mini { padding:5px 9px; font-size:11px; width:auto; }
-    a.mini-link { padding:5px 9px; font-size:11px; border:1px solid #3a3f67; border-radius:8px; color:var(--text); background:#1a1c31; text-decoration:none; }
-    a.mini-link:hover { border-color:#6b74c8; }
-    .citation-link { color:var(--accent2); text-decoration:underline; cursor:pointer; }
-    .score { color: var(--accent2); }
-    .grounded-yes { color: var(--ok); font-weight:600; }
-    .grounded-no { color: var(--warn); font-weight:600; }
-    .docs { margin-top:10px; display:flex; flex-direction:column; gap:8px; max-height: 220px; overflow:auto; }
-    .doc { display:flex; justify-content:space-between; gap:10px; align-items:center; padding:8px 10px; border:1px solid #2e3358; border-radius:8px; background:#12142a; font-size:13px; }
-    .doc .name { font-weight:600; }
-    .doc .id { color:var(--muted); font-size:11px; word-break: break-all; }
-    .doc button { padding:6px 10px; font-size:12px; }
-    .doc-detail { border:1px solid #2e3358; border-top:0; border-radius:0 0 8px 8px; background:#0f1124; padding:10px 12px; margin:-4px 0 8px; font-size:12px; }
-    .doc-detail .detail-head { display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:8px; }
-    .doc-detail .detail-chunk { border-top:1px solid #262a48; padding:8px 0; }
-    .doc-detail .detail-chunk-text { color:#d8daea; white-space:pre-wrap; margin-top:4px; line-height:1.45; max-height:120px; overflow:auto; }
-    .doc-detail a { color:#8b7cf6; }
-    .chat { margin-top: 10px; border:1px solid #2e3358; background:#12142a; border-radius:10px; padding:10px; max-height: 260px; overflow:auto; display:flex; flex-direction:column; gap:8px; }
-    .msg { padding:8px 10px; border-radius:10px; font-size:13px; line-height:1.45; white-space:pre-wrap; }
-    .msg.user { background:#24305a; align-self:flex-end; max-width:92%; }
-    .msg.assistant { background:#1a1f3a; border:1px solid #30365f; align-self:flex-start; max-width:96%; }
-    .msg .role { font-size:11px; color:#b8bce0; margin-bottom:4px; display:block; }
-    footer { margin-top:18px; color:var(--muted); font-size:12px; }
-    code { background:#232746; padding:2px 6px; border-radius:6px; }
+    .status.err { color: var(--err); }
+    .stages {
+      margin-top: 10px; padding: 11px 13px; border: 1px solid var(--border); border-radius: var(--radius-sm);
+      background: var(--surface-3); display: flex; flex-direction: column; gap: 8px;
+    }
+    .stage { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 9px; }
+    .stage .badge {
+      width: 20px; height: 20px; flex: none; border-radius: 50%; display: grid; place-items: center;
+      font-size: 11px; font-weight: 750; background: var(--surface-2); border: 1px solid var(--border);
+    }
+    .stage.active { color: var(--text); }
+    .stage.active .badge { color: var(--accent-2); border-color: var(--accent-2); }
+    .stage.done { color: var(--ok); }
+    .stage.done .badge { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 50%, var(--border)); }
+    .stage.err { color: var(--err); }
+    .stage.err .badge { color: var(--err); border-color: var(--err); }
+
+    /* ---------- Document list ---------- */
+    .docs { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; max-height: 340px; overflow: auto; padding-right: 2px; }
+    .doc {
+      display: flex; justify-content: space-between; gap: 10px; align-items: center;
+      padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm);
+      background: var(--surface-3); font-size: 13px; transition: border-color .15s, background .15s;
+    }
+    .doc:hover { border-color: var(--border-strong); }
+    .doc.active { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--surface-3)); }
+    .doc .name { font-weight: 650; display: flex; align-items: center; gap: 8px; word-break: break-word; }
+    .doc .file-icon { width: 26px; height: 26px; border-radius: 7px; display: grid; place-items: center; background: color-mix(in srgb, var(--accent) 16%, var(--surface-2)); color: var(--accent-2); font-size: 10px; font-weight: 800; flex: none; }
+    .doc .id { color: var(--muted); font-size: 11px; word-break: break-all; margin-top: 3px; }
+    .doc .actions { margin-top: 0; }
+    .doc button { padding: 5px 9px; font-size: 11.5px; }
+    .doc-detail { border: 1px solid var(--border); border-top: 0; border-radius: 0 0 var(--radius-sm) var(--radius-sm); background: var(--surface-3); padding: 11px 13px; margin: -4px 0 6px; font-size: 12px; }
+    .doc-detail .detail-head { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+    .doc-detail .detail-chunk { border-top: 1px solid var(--border); padding: 8px 0; }
+    .doc-detail .detail-chunk-text { color: var(--text-soft); white-space: pre-wrap; margin-top: 4px; line-height: 1.45; max-height: 120px; overflow: auto; }
+    .doc-detail a { color: var(--accent-2); }
+
+    /* ---------- Chat & Answer ---------- */
+    .chat {
+      margin-top: 10px; border: 1px solid var(--border); background: var(--surface-3);
+      border-radius: var(--radius-sm); padding: 12px; max-height: 260px; overflow: auto;
+      display: flex; flex-direction: column; gap: 9px;
+    }
+    .msg { padding: 9px 12px; border-radius: 12px; font-size: 13px; line-height: 1.5; white-space: pre-wrap; }
+    .msg.user { background: color-mix(in srgb, var(--accent) 20%, var(--surface-2)); border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--border)); align-self: flex-end; max-width: 90%; }
+    .msg.assistant { background: var(--surface-2); border: 1px solid var(--border); align-self: flex-start; max-width: 96%; }
+    .msg .role { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin-bottom: 4px; display: block; }
+    .answer-panel {
+      margin-top: 14px; padding: 16px; border-radius: var(--radius-sm);
+      border: 1px solid var(--border); background: var(--surface-3);
+    }
+    .answer-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+    .answer { white-space: pre-wrap; line-height: 1.65; font-size: 14px; margin-top: 12px; color: var(--text); }
+    .answer.partial { border-left: 3px solid var(--warn); padding-left: 12px; }
+    .answer.muted { color: var(--muted); }
+    .grounded-yes { color: var(--ok); font-weight: 700; }
+    .grounded-no { color: var(--warn); font-weight: 700; }
+    .pill { display: inline-block; padding: 3px 9px; border-radius: 999px; background: var(--elevated); color: var(--text-soft); font-size: 11.5px; font-weight: 650; margin-right: 5px; }
+    .citation-link { color: var(--accent-2); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+    .score { color: var(--accent-2); font-variant-numeric: tabular-nums; }
+
+    .sources { margin-top: 14px; display: flex; flex-direction: column; gap: 10px; }
+    .source {
+      border: 1px solid var(--border); background: var(--surface-2); border-radius: var(--radius-sm);
+      padding: 12px 14px; scroll-margin-top: 84px; transition: border-color .15s, box-shadow .15s;
+    }
+    .source:hover { border-color: var(--border-strong); }
+    .source:target, .source.flash { border-color: var(--accent-2); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent-2) 35%, transparent); }
+    .source .meta { font-size: 11.5px; color: var(--muted); margin-bottom: 8px; display: flex; gap: 7px; flex-wrap: wrap; align-items: center; }
+    .source .why {
+      font-size: 12px; color: var(--text-soft); margin-top: 8px; line-height: 1.5;
+      background: color-mix(in srgb, var(--accent) 9%, var(--surface-3));
+      border-left: 2px solid var(--accent); padding: 7px 10px; border-radius: 0 7px 7px 0;
+    }
+    .source .why-list { margin: 6px 0 0 18px; padding: 0; font-size: 12px; color: var(--muted); line-height: 1.45; }
+    .source .text { font-size: 12.5px; color: var(--text-soft); white-space: pre-wrap; overflow: auto; margin-top: 8px; line-height: 1.55; }
+    .source .text.collapsed { max-height: 104px; overflow: hidden; }
+    .source .actions { display: flex; gap: 7px; margin-top: 10px; flex-wrap: wrap; align-items: center; }
+    code { background: var(--surface-3); border: 1px solid var(--border); padding: 2px 6px; border-radius: 6px; font-family: var(--mono); font-size: 12px; }
+    kbd { font-family: var(--mono); font-size: 11px; padding: 2px 6px; border-radius: 6px; background: var(--surface-3); border: 1px solid var(--border-strong); color: var(--text-soft); }
+
+    /* ---------- Footer & toast ---------- */
+    footer { margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--border); color: var(--muted); font-size: 12px; display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .toast {
+      position: fixed; right: 20px; bottom: 20px; z-index: 60;
+      max-width: 380px; padding: 11px 15px; border-radius: 11px;
+      background: var(--elevated); border: 1px solid var(--border-strong);
+      color: var(--text); font-size: 13px; box-shadow: var(--shadow);
+      opacity: 0; transform: translateY(10px); pointer-events: none; transition: opacity .2s, transform .2s;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+    .toast.ok { border-color: color-mix(in srgb, var(--ok) 60%, var(--border)); }
+    .toast.err { border-color: color-mix(in srgb, var(--err) 60%, var(--border)); }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+    }
+    /* Scrollbars */
+    * { scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
+    *::-webkit-scrollbar { width: 8px; height: 8px; }
+    *::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 8px; }
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <header>
-      <h1>DocuMind</h1>
-      <p class="lead">Upload a document (PDF/TXT/MD), ask questions, and get grounded answers with cited sources. Chat sessions handle follow-ups, and answers can stream token by token.</p>
-    </header>
+  <div class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="/" aria-label="DocuMind home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M9 15l2 2 4-4"/></svg>
+        </span>
+        <span>
+          <span class="brand-name">DocuMind</span>
+          <span class="brand-sub">Local-first Grounded RAG</span>
+        </span>
+      </a>
+      <div class="topbar-actions">
+        <span class="status-pill"><span class="status-dot"></span> Local API ready</span>
+        <button type="button" id="themeToggle" class="icon-btn" title="Toggle light/dark theme" aria-label="Toggle light/dark theme">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+        </button>
+        <a class="icon-btn" href="/docs" target="_blank" rel="noopener" title="Open API docs (/docs)" aria-label="Open API docs">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <main class="wrap">
+    <section class="hero" aria-label="Introduction">
+      <div>
+        <div class="eyebrow">Grounded &bull; Traceable &bull; Private</div>
+        <h1>Ask your documents. Verify every answer.</h1>
+        <p class="lead">Upload a PDF, TXT, or MD file and get grounded answers with clickable citations, ranked evidence chunks, and streaming responses. Every claim traces back to the exact source page.</p>
+      </div>
+      <div class="hero-badges">
+        <span class="badge-tag accent">Hybrid BM25 + Vector</span>
+        <span class="badge-tag">Cross-encoder rerank</span>
+        <span class="badge-tag">Page-level citations</span>
+        <span class="badge-tag">SSE streaming</span>
+      </div>
+    </section>
+
+    <section class="stats" aria-label="Workspace statistics">
+      <div class="stat"><div><div class="stat-label">Indexed documents</div><div class="stat-value" id="statDocs">0</div></div><div class="stat-icon" aria-hidden="true">&#128196;</div></div>
+      <div class="stat"><div><div class="stat-label">Stored chunks</div><div class="stat-value" id="statChunks">0</div></div><div class="stat-icon" aria-hidden="true">&#9776;</div></div>
+      <div class="stat"><div><div class="stat-label">Chat sessions</div><div class="stat-value" id="statSessions">0</div></div><div class="stat-icon" aria-hidden="true">&#128172;</div></div>
+    </section>
 
     <div class="grid">
-      <section class="card">
-        <h2>1. Upload a document</h2>
-        <label for="pdf">Document file (PDF, TXT, MD)</label>
+      <section class="card" aria-labelledby="kbHeading">
+        <div class="card-head">
+          <h2 id="kbHeading"><span class="step-num">1</span> Knowledge base</h2>
+          <span class="muted">PDF &bull; TXT &bull; MD</span>
+        </div>
+        <label for="pdf">Upload a document</label>
         <div id="dropZone" class="drop-zone">
+          <div class="drop-icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          </div>
+          <div class="drop-title">Drop a file here or choose one below</div>
+          <div class="hint">Scanned PDFs use local OCR automatically. Max 25 MB.</div>
           <input id="pdf" type="file" accept=".pdf,.txt,.md,application/pdf,text/plain,text/markdown" />
-          <div class="hint">Or drag and drop a single PDF/TXT/MD file here.</div>
         </div>
-        <div style="height:10px"></div>
-        <div class="row">
-          <button id="uploadBtn">Upload & index</button>
-          <button id="refreshDocs" class="secondary">Refresh list</button>
+        <div class="row tight" style="margin-top:12px;">
+          <button id="uploadBtn" type="button">Upload &amp; index</button>
+          <button id="refreshDocs" type="button" class="secondary">Refresh</button>
         </div>
-        <div id="uploadStatus" class="status"></div>
-        <div id="uploadStages" class="stages" style="display:none;"></div>
+        <div id="uploadStatus" class="status" role="status" aria-live="polite"></div>
+        <div id="uploadStages" class="stages" style="display:none;" aria-live="polite"></div>
 
-        <div style="height:14px"></div>
-        <h2>Indexed documents</h2>
+        <div class="sep"></div>
+        <div class="card-head" style="margin-bottom:4px;">
+          <h2>Indexed documents</h2>
+          <span id="docsCount" class="muted">0 files</span>
+        </div>
         <div class="muted">Select a document to ask questions about it.</div>
         <div id="docs" class="docs"></div>
       </section>
 
-      <section class="card">
-        <h2>2. Ask questions (chat)</h2>
-        <label for="docId">Document</label>
-        <select id="docId"><option value="">Upload a document first.</option></select>
-        <div style="height:10px"></div>
+      <section class="card" aria-labelledby="askHeading">
+        <div class="card-head">
+          <h2 id="askHeading"><span class="step-num">2</span> Ask &amp; verify</h2>
+          <span class="muted">Grounded answers with evidence</span>
+        </div>
+
         <div class="row">
+          <div>
+            <label for="docId">Document</label>
+            <select id="docId"><option value="">Upload a document first.</option></select>
+          </div>
           <div>
             <label for="sessionId">Chat session</label>
             <select id="sessionId"><option value="">No session (single question)</option></select>
-            <div style="height:6px"></div>
-            <input id="sessionFilter" type="text" placeholder="Filter sessions by title..." />
-            <div id="sessionDocHint" class="muted" style="margin-top:6px;"></div>
-          </div>
-          <div style="flex:0 0 auto; align-self:end; display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end;">
-            <button id="newSessionBtn" class="secondary mini" style="width:auto;">New</button>
-            <button id="renameSessionBtn" class="secondary mini" style="width:auto;">Rename</button>
-            <button id="clearSessionBtn" class="secondary mini" style="width:auto;">Clear chat</button>
-            <button id="copySessionBtn" class="secondary mini" style="width:auto;">Copy chat</button>
-            <button id="exportSessionBtn" class="secondary mini" style="width:auto;">Export .md</button>
-            <button id="deleteSessionBtn" class="secondary mini" style="width:auto;">Delete</button>
           </div>
         </div>
-        <div id="sessionStatus" class="status"></div>
+        <div class="row tight" style="margin-top:10px;">
+          <div style="flex:1;"><input id="sessionFilter" type="text" placeholder="Filter sessions by title..." aria-label="Filter sessions by title" /></div>
+          <div class="row tight auto">
+            <button id="newSessionBtn" type="button" class="secondary mini">New</button>
+            <button id="renameSessionBtn" type="button" class="secondary mini">Rename</button>
+            <button id="clearSessionBtn" type="button" class="secondary mini">Clear</button>
+            <button id="copySessionBtn" type="button" class="secondary mini">Copy</button>
+            <button id="exportSessionBtn" type="button" class="secondary mini">Export .md</button>
+            <button id="deleteSessionBtn" type="button" class="secondary mini">Delete</button>
+          </div>
+        </div>
+        <div id="sessionDocHint" class="muted" style="margin-top:6px;"></div>
+        <div id="sessionStatus" class="status" role="status" aria-live="polite"></div>
 
-        <div style="height:10px"></div>
+        <div class="sep"></div>
         <label for="question">Question</label>
-        <div class="row" style="gap:6px; margin:0 0 8px; flex-wrap:wrap;">
-          <button type="button" class="secondary mini prompt-chip" style="width:auto;" data-prompt="Summarize this document in a few bullet points with citations.">Summarize</button>
-          <button type="button" class="secondary mini prompt-chip" style="width:auto;" data-prompt="What are the key dates, deadlines, or time periods mentioned?">Key dates</button>
-          <button type="button" class="secondary mini prompt-chip" style="width:auto;" data-prompt="What are the main rules, requirements, or obligations in this document?">Main rules</button>
-          <button type="button" class="secondary mini prompt-chip" style="width:auto;" data-prompt="What are the most important points I should know from this document?">Key points</button>
+        <div class="row tight" style="margin:0 0 9px; gap:6px;">
+          <button type="button" class="secondary mini prompt-chip" data-prompt="Summarize this document in a few bullet points with citations.">Summarize</button>
+          <button type="button" class="secondary mini prompt-chip" data-prompt="What are the key dates, deadlines, or time periods mentioned?">Key dates</button>
+          <button type="button" class="secondary mini prompt-chip" data-prompt="What are the main rules, requirements, or obligations in this document?">Main rules</button>
+          <button type="button" class="secondary mini prompt-chip" data-prompt="What are the most important points I should know from this document?">Key points</button>
         </div>
         <textarea id="question" placeholder="e.g. What are the clinic hours? Then ask a follow-up like: What about Saturdays?"></textarea>
-        <div style="height:10px"></div>
-        <div class="row">
-          <div>
-            <label for="topK">Sources to use</label>
-            <select id="topK">
-              <option value="3">3</option>
-              <option value="5" selected>5</option>
-              <option value="8">8</option>
-            </select>
-          </div>
-          <div>
-            <label for="style">Answer style</label>
-            <select id="style">
-              <option value="clear" selected>Clear</option>
-              <option value="simple">Simple (plain language)</option>
-              <option value="detailed">Detailed</option>
-            </select>
-          </div>
-        </div>
-        <div style="height:10px"></div>
-        <div class="row">
-          <div>
-            <label for="mode">Retrieval mode</label>
-            <select id="mode">
-              <option value="hybrid" selected>Hybrid (BM25 + vector)</option>
-              <option value="vector">Vector only</option>
-            </select>
-          </div>
-          <div>
-            <label for="lang">Answer language (optional)</label>
-            <input id="lang" type="text" placeholder="e.g. en, fr, ar" />
-          </div>
-        </div>
-        <div style="height:10px"></div>
-        <div class="row" style="align-items:center;">
-          <button id="askBtn" style="flex:0 0 auto;">Ask</button>
-          <button id="stopAskBtn" class="secondary" style="flex:0 0 auto;" disabled>Stop</button>
-          <button id="regenBtn" class="secondary" style="flex:0 0 auto;" disabled>Regenerate</button>
-          <label style="display:flex; align-items:center; gap:8px; margin:0; white-space:nowrap; flex:0 0 auto;">
-            <input id="streamToggle" type="checkbox" checked /> Stream answer
-          </label>
-          <label style="display:flex; align-items:center; gap:8px; margin:0; white-space:nowrap; flex:0 0 auto;">
-            <input id="autoScrollToggle" type="checkbox" checked /> Auto-scroll
-          </label>
-          <span id="askMetrics" class="muted" style="margin-left:auto; text-align:right;"></span>
-        </div>
-        <div id="askStatus" class="status"></div>
 
-        <div style="height:14px"></div>
-        <h2>Chat history</h2>
+        <details class="options">
+          <summary>Retrieval &amp; answer options</summary>
+          <div class="options-body">
+            <div class="options-grid">
+              <div>
+                <label for="topK">Sources to use</label>
+                <select id="topK"><option value="3">3</option><option value="5" selected>5</option><option value="8">8</option></select>
+              </div>
+              <div>
+                <label for="style">Answer style</label>
+                <select id="style"><option value="clear" selected>Clear</option><option value="simple">Simple (plain language)</option><option value="detailed">Detailed</option></select>
+              </div>
+              <div>
+                <label for="mode">Retrieval mode</label>
+                <select id="mode"><option value="hybrid" selected>Hybrid (BM25 + vector)</option><option value="vector">Vector only</option></select>
+              </div>
+              <div>
+                <label for="lang">Answer language (optional)</label>
+                <input id="lang" type="text" placeholder="e.g. en, fr, ar" />
+              </div>
+            </div>
+            <div class="row tight" style="margin-top:12px;">
+              <label class="toggle-label"><input id="streamToggle" type="checkbox" checked /> Stream answer</label>
+              <label class="toggle-label"><input id="autoScrollToggle" type="checkbox" checked /> Auto-scroll</label>
+            </div>
+          </div>
+        </details>
+
+        <div class="row tight" style="margin-top:14px;">
+          <button id="askBtn" type="button" style="flex:0 0 auto;">Ask</button>
+          <button id="stopAskBtn" type="button" class="secondary" style="flex:0 0 auto;" disabled>Stop</button>
+          <button id="regenBtn" type="button" class="secondary" style="flex:0 0 auto;" disabled>Regenerate</button>
+          <span id="askMetrics" class="muted" style="margin-left:auto; text-align:right; flex:1;"></span>
+        </div>
+        <div id="askStatus" class="status" role="status" aria-live="polite"></div>
+
+        <h3>Chat history</h3>
         <div id="chat" class="chat"><div class="muted">No messages yet. Create/select a session to keep follow-up context.</div></div>
 
-        <div style="height:14px"></div>
-        <div class="row" style="align-items:center; justify-content:space-between;">
-          <h2 style="margin:0;">Latest answer details</h2>
-          <div class="row" style="gap:6px; flex:0 0 auto;">
-            <button id="copyAnswerBtn" class="secondary mini" style="width:auto;" disabled>Copy answer</button>
-            <button id="copyMarkdownBtn" class="secondary mini" style="width:auto;" disabled>Copy Markdown</button>
-            <button id="downloadMarkdownBtn" class="secondary mini" style="width:auto;" disabled>Download .md</button>
+        <div class="answer-panel">
+          <div class="answer-head">
+            <h2 style="font-size:15px;">Latest answer details</h2>
+            <div class="row tight auto">
+              <button id="copyAnswerBtn" type="button" class="secondary mini" disabled>Copy answer</button>
+              <button id="copyMarkdownBtn" type="button" class="secondary mini" disabled>Copy Markdown</button>
+              <button id="downloadMarkdownBtn" type="button" class="secondary mini" disabled>Download .md</button>
+            </div>
           </div>
+          <div id="answerMeta" class="muted" style="margin-top:8px;"></div>
+          <div id="partialBanner" class="status err" style="display:none; margin-top:8px;"></div>
+          <div id="answer" class="answer muted">No answer yet.</div>
+          <div id="sources" class="sources"></div>
         </div>
-        <div id="answerMeta" class="muted" style="margin-top:8px;"></div>
-        <div id="partialBanner" class="status err" style="display:none; margin-top:8px;"></div>
-        <div id="answer" class="answer muted">No answer yet.</div>
-        <div id="sources" class="sources"></div>
       </section>
     </div>
 
     <footer>
-      Tip: this UI talks to the same API you can call directly. See <code>/docs</code> for Swagger.
-      Shortcuts: <kbd>Ctrl/Cmd+Enter</kbd> ask, <kbd>Esc</kbd> stop.
+      <span>Tip: this UI talks to the same API you can call directly. See <code>/docs</code> for Swagger.</span>
+      <span>Shortcuts: <kbd>Ctrl/Cmd+Enter</kbd> ask &bull; <kbd>Esc</kbd> stop &bull; Local-first: your documents stay on your machine.</span>
     </footer>
-  </div>
-
+  </main>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <script>
+
 const $ = (id) => document.getElementById(id);
 const uploadStatus = $('uploadStatus');
 const askStatus = $('askStatus');
@@ -239,6 +541,9 @@ let docsCache = [];
 function setStatus(el, msg, kind) {
   el.textContent = msg || '';
   el.className = 'status ' + (kind || '');
+  if ((kind === 'ok' || kind === 'err') && msg && msg.length <= 110 && !msg.includes('\n') && typeof showToast === 'function') {
+    showToast(msg, kind);
+  }
 }
 
 function escapeHtml(s) {
@@ -592,6 +897,7 @@ async function loadSessions(docId, preferredSessionId) {
     const data = await res.json();
     sessionsCache = data.sessions || [];
     renderSessionOptions(preferredSessionId, docId);
+    updateStats();
     if (sessionSelect.value) {
       await loadSessionDetail(sessionSelect.value);
     } else {
@@ -701,7 +1007,8 @@ async function loadDocs(selectId) {
     const data = await res.json();
     const docs = data.documents || [];
     docsCache = docs;
-    docsEl.innerHTML = docs.length ? '' : '<div class="muted">No documents indexed yet.</div>';
+    updateStats();
+    docsEl.innerHTML= docs.length ? '' : '<div class="muted">No documents indexed yet.</div>';
     docSelect.innerHTML = docs.length ? '' : '<option value="">Upload a document first.</option>';
     for (const d of docs) {
       const opt = document.createElement('option');
@@ -736,6 +1043,7 @@ async function loadDocs(selectId) {
     docsEl.querySelectorAll('[data-del]').forEach(btn => btn.onclick = () => deleteDoc(btn.dataset.del));
     await loadSessions(docSelect.value, sessionSelect.value);
     updateSessionDocHint();
+    updateStats();
   } catch (e) {
     docsEl.innerHTML = '<div class="muted">Could not load documents.</div>';
   }
@@ -748,6 +1056,7 @@ async function deleteDoc(docId) {
 }
 
 docSelect.onchange = async () => {
+  updateStats();
   const hadSession = !!sessionSelect.value;
   $('sessionFilter').value = '';
   await loadSessions(docSelect.value);
@@ -1328,8 +1637,49 @@ document.querySelectorAll('.prompt-chip').forEach(btn => {
   };
 });
 
+// ---------- Theme & workspace polish (UI-only) ----------
+(function () {
+  const root = document.documentElement;
+  const saved = (function () { try { return localStorage.getItem('documind-theme'); } catch (e) { return null; } })();
+  root.setAttribute('data-theme', saved === 'light' ? 'light' : 'dark');
+  const toggle = $('themeToggle');
+  if (toggle) {
+    toggle.onclick = () => {
+      const next = root.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+      root.setAttribute('data-theme', next);
+      try { localStorage.setItem('documind-theme', next); } catch (e) {}
+    };
+  }
+})();
+
+let toastTimer = null;
+function showToast(msg, kind) {
+  const el = $('toast');
+  if (!el) return;
+  el.textContent = msg || '';
+  el.className = 'toast show ' + (kind || '');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.className = 'toast'; }, 3200);
+}
+
+function updateStats() {
+  const totalChunks = docsCache.reduce((sum, d) => sum + (Number(d.chunks_stored) || 0), 0);
+  const statDocs = $('statDocs');
+  const statChunks = $('statChunks');
+  const statSessions = $('statSessions');
+  const docsCount = $('docsCount');
+  if (statDocs) statDocs.textContent = String(docsCache.length);
+  if (statChunks) statChunks.textContent = String(totalChunks);
+  if (statSessions) statSessions.textContent = String(sessionsCache.length);
+  if (docsCount) docsCount.textContent = `${docsCache.length} file${docsCache.length === 1 ? '' : 's'}`;
+  docsEl.querySelectorAll('.doc').forEach(row => {
+    row.classList.toggle('active', row.dataset.docId === docSelect.value);
+  });
+}
+
 $('refreshDocs').onclick = () => loadDocs(docSelect.value);
 loadDocs();
+
 </script>
 </body>
 </html>

@@ -44,6 +44,7 @@ This repo is intentionally built step by step so you can follow how a simple RAG
 | 31. Real upload progress | Server-side upload stage progress via SSE/status endpoint (backward-compatible) | `step/31-upload-progress-sse` | `c414f65` | Done |
 | 32. Background ingestion | Durable SQLite upload jobs, 202 background mode, reconnect-safe SSE | `step/32-background-upload-jobs` | `1db2e78` | Done |
 | 33. Eval metrics & source link | Retrieval-aware metrics (recall@k/MRR), extended gold set, copy source page link | `step/33-eval-metrics-source-link` | `f517de8` | Done |
+| 34. UI/UX redesign | Responsive design system, light/dark themes, stats bar, toasts, accessible controls | `step/34-ui-ux-redesign` | `5f4acff` | Done |
 
 ## What each step means (learning)
 
@@ -205,6 +206,11 @@ This repo is intentionally built step by step so you can follow how a simple RAG
 **Human problem:** pass/fail scores hide whether retrieval or generation failed, and users want a shareable link to the exact cited page.
 **RAG/engineering concepts:** recall@k, hit@k, MRR, negative test cases, provenance links.
 **Key additions:** `eval/metrics.py`, `eval/gold_clinic_extended.json`, metrics in eval reports/history, "Copy page link" button on source cards; no API contract change.
+
+### Step 34 - Modern UI/UX redesign
+**Human problem:** the demo interface looked dated and did not make the grounded workflow obvious at a glance.
+**RAG/engineering concepts:** design tokens, visual hierarchy, responsive layout, light/dark theming, accessible status announcements.
+**Key additions:** redesigned `app/static/index.html` with hero, live stats, two-step workspace, dropzone, stage checklist, toasts, theme toggle, and accessible focus styles; all existing DOM IDs, JS handlers, and API contracts preserved.
 
 ## Branch / milestone convention
 

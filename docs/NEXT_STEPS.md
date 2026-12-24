@@ -2,13 +2,12 @@
 
 This roadmap focuses on making DocuMind more useful in the real world and better for learning RAG.
 
-## Priority 1 - Demo & UX polish (recommended next)
-- **Modern UI/UX redesign**
-  - Why: the interface is functional but visually plain; a polished design system makes the grounded RAG workflow clear and demo-ready.
-  - Learn: design tokens, responsive layouts, accessible controls, empty/loading states, light/dark theme.
-  - Scope: CSS/HTML/UI-only; keep all API contracts and JS behavior intact.
-- **Demo kit + repo presentation**
-  - Curated sample documents, scripted 5-minute walkthrough, screenshots, polished README with badges and architecture diagram.
+## Priority 1 - Demo & repo presentation (recommended next)
+- **Demo kit**
+  - Curated sample documents with a scripted 5-minute walkthrough, expected grounded/ungrounded outputs, and troubleshooting.
+  - Screenshots/readme preview so GitHub visitors understand the app in 10 seconds.
+- **GitHub polish**
+  - README badges, quick-start, architecture diagram, API reference, limitations, `LICENSE`, `CONTRIBUTING.md`, `CHANGELOG.md`.
 
 ## Priority 2 - RAG quality
 - **Stronger evaluation**
@@ -28,15 +27,14 @@ This roadmap focuses on making DocuMind more useful in the real world and better
 - **PII warning / deployment guidance**
 - **Secret hygiene** (keep `.env` local, rotate exposed keys)
 
-## Suggested next implementation (Step 34)
+## Suggested next implementation (Step 35)
 
-**Modern UI/UX redesign**
+**Demo kit + polished GitHub presentation**
 
 Why this is a strong next step:
-- The backend, evaluation, and demo workflow are complete; presentation is now the highest-impact improvement for a GitHub portfolio project.
-- Pure front-end work with no API/RAG contract risk.
+- The backend, retrieval, evaluation, and UI are complete; the remaining gap is making the project immediately understandable and demoable from GitHub.
 
 Suggested scope:
-- Design tokens (color, typography, radius, spacing, shadows) + light/dark themes.
-- Responsive two-column workspace, clear step hierarchy, feature chips, stats bar, toasts, improved empty/loading states.
-- Accessibility (focus rings, labels, aria-live status) and keyboard shortcut legend.
+- `docs/DEMO.md`, `demo/` with curated sample docs and a scripted Q&A flow.
+- `docs/images/` screenshots referenced from `README.md`.
+- `LICENSE`, `CONTRIBUTING.md`, `CHANGELOG.md`, README badges and architecture overview.
