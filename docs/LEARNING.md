@@ -224,12 +224,14 @@ Important response fields (`AskResponse`):
 
 ## 7. Evaluation logic (how we check quality)
 
-`eval/run_eval.py` runs end-to-end tests against a running API using `eval/gold_clinic.json`.
+`eval/run_eval.py` runs end-to-end tests against a running API using `eval/gold_clinic.json` or the extended set `eval/gold_clinic_extended.json` (paraphrases + negative cases). `eval/compare_chunking.py` A/B compares `recursive` vs `headings` chunking.
 
 Per case it checks:
 - **Grounding**: did the API return expected `grounded`?
 - **Page signal**: did retrieved sources include an expected page?
 - **Answer signal**: does the answer contain expected keywords?
+
+`eval/metrics.py` separates retrieval metrics (`recall@k`, `hit@k`, `MRR`) from answer metrics (`grounded accuracy`, `keyword pass`, overall pass rate).
 
 It can compare `hybrid` vs `vector` (`--compare`) and stores:
 - `eval/reports/latest-report.json` (latest run)
@@ -254,14 +256,17 @@ This is a lightweight sanity eval, useful for regression checks and learning.
 - **Grounded answers** over fluent but unverified answers.
 - **Small eval set** over no eval at all (good start, not final benchmark).
 
-## 10. Good next improvements
+## 10. Where to go deeper (and what is next)
 
-- Real upload progress transport options (SSE vs polling) and background jobs
-- Retrieval metrics (recall@k, MRR) vs answer-level evaluation
-- CSS design tokens, light/dark theming, responsive layout, and accessible status regions (`aria-live`)
-- Demo-driven evaluation: combining positive, paraphrase, and negative questions to verify grounding
-- Better eval metrics (faithfulness/relevance scoring, more cases)
-- Auth + multi-user document isolation
+Now implemented in Steps 32-37: durable background upload jobs with reconnect-safe SSE, retrieval-vs-answer metrics, responsive design tokens with light/dark themes, extended positive/paraphrase/negative gold set, pipeline stage timing, and optional heading-aware chunking with A/B evaluation.
+
+For deeper study:
+- [`DEEP_DIVE.md`](DEEP_DIVE.md) — every concept, module, and line of logic explained
+- [`MODELS.md`](MODELS.md) — the math behind embeddings, BM25, fusion, cross-encoder, and generation
+- [`API_REFERENCE.md`](API_REFERENCE.md) — full HTTP/SSE contract
+- [`GLOSSARY.md`](GLOSSARY.md) — plain-English term definitions
+
+Still open for a future step (see [`NEXT_STEPS.md`](NEXT_STEPS.md)): auth + per-user isolation, multi-document Q&A, observability dashboard, rate limiting, and larger evaluation suites.
 - Metadata DB for documents/users
 
 

@@ -48,6 +48,7 @@ This repo is intentionally built step by step so you can follow how a simple RAG
 | 35. Demo kit & repo polish | Scripted demo, curated samples, screenshots, LICENSE/CONTRIBUTING/CHANGELOG, badges, CI JS check | `step/35-demo-kit-github-polish` | `f9f7e10` | Done |
 | 36. Stage timing | Request-scoped timing for validate/retrieve/rerank/generate in API, SSE meta/done, and UI | `step/36-stage-timing` | `edfc0e3` | Done |
 | 37. Heading-aware chunking & A/B eval | Optional `chunk_strategy=headings`, metadata, `eval/compare_chunking.py`, UI selector | `step/37-heading-chunking-ab` | `ef683a0` | Done |
+| 38. Complete documentation suite | Deep dive, model math, full API reference, glossary, doc map, config/doc accuracy pass | `step/38-complete-documentation` | `a45be1d` | Done |
 
 ## What each step means (learning)
 
@@ -229,6 +230,11 @@ This repo is intentionally built step by step so you can follow how a simple RAG
 **Human problem:** fixed-size recursive splits can separate a section title from its content, hurting retrieval on structured documents.
 **RAG/engineering concepts:** chunk boundary strategies, heading-prefix context enrichment, controlled A/B evaluation, retrieval metric deltas.
 **Key additions:** `strategy` in `app/services/chunker.py`, `chunk_strategy` upload parameter + stored metadata, `eval/compare_chunking.py`, UI chunking selector; default behavior unchanged.
+
+### Step 38 - Complete documentation suite
+**Human problem:** the project had grown to 37 steps of RAG logic, models, APIs, storage, and UI behavior, but a newcomer had to read the source to understand *why* each piece exists.
+**RAG/engineering concepts:** grounding and refusal heuristics, embeddings + cosine similarity, Okapi BM25 (IDF/saturation/length normalization), min-max hybrid fusion, cross-encoder vs bi-encoder, SSE framing and reconnect tokens, SQLite job/session schemas, retrieval-vs-answer metrics, local-first privacy boundaries.
+**Key additions:** `docs/DEEP_DIVE.md` (concept-by-concept and module-by-module logic, exact constants, data flows, schemas, failure modes, trade-offs), `docs/MODELS.md` (every model with formulas and worked examples), `docs/API_REFERENCE.md` (all endpoints, payloads, SSE frames, error matrix), `docs/GLOSSARY.md` (plain-English term map), plus documentation map, config (`JOBS_DB_PATH`), link, and accuracy updates across README, ARCHITECTURE, LEARNING, PROJECT_GUIDE, DEMO, CONTRIBUTING, eval/README, `.env.example`; no runtime/API behavior changes.
 
 ## Branch / milestone convention
 

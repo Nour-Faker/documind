@@ -2,6 +2,13 @@
 
 Milestone-based history. See `docs/TRACEABILITY.md` for the full branch/commit log.
 
+## v1.28.0 - Complete documentation suite (Step 38)
+- Added `docs/DEEP_DIVE.md`: every concept, data flow, module, constant, schema, failure mode, and design trade-off explained against the implementation.
+- Added `docs/MODELS.md`: embeddings, cosine similarity, Okapi BM25, hybrid fusion, cross-encoder, chat LLM, OCR, timing, and evaluation metrics with formulas and worked examples.
+- Added `docs/API_REFERENCE.md`: every HTTP endpoint, request/response schema, SSE frame, and error status.
+- Added `docs/GLOSSARY.md`: plain-English definitions of all RAG and system terms.
+- Updated README documentation map and milestone list, `.env.example` (`JOBS_DB_PATH`), and existing docs for accuracy and cross-links. Documentation-only release; API and RAG behavior unchanged.
+
 ## v1.27.0 - Heading-aware chunking & A/B evaluation (Step 37)
 - Added optional `chunk_strategy=headings` on `POST /api/v1/upload` (sync and `background=true`); default `recursive` is unchanged.
 - Heading-aware chunks carry section headings into the embedded text and expose `heading` + `chunk_strategy` metadata.

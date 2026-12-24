@@ -34,8 +34,12 @@ traceable, local-first RAG learning/portfolio project.
 - Python: follow PEP 8, use type hints on new service functions, keep RAG logic explicit.
 - Front-end: vanilla HTML/CSS/JS in `app/static/index.html`; reuse CSS custom properties
   (design tokens) and preserve existing DOM IDs/handlers.
-- Docs: keep `README.md`, `docs/ARCHITECTURE.md`, `docs/PROJECT_GUIDE.md`,
-  `docs/LEARNING.md`, and `docs/DEMO.md` in sync with behavior changes.
+- Docs: keep `README.md` and the documentation suite in sync with behavior changes:
+  `docs/DEEP_DIVE.md` (every concept, model, and line of logic), `docs/MODELS.md`
+  (math and worked examples), `docs/API_REFERENCE.md` (HTTP/SSE contract),
+  `docs/GLOSSARY.md` (plain-English terms), `docs/ARCHITECTURE.md`,
+  `docs/PROJECT_GUIDE.md`, `docs/LEARNING.md`, `docs/DEMO.md`, `docs/TRACEABILITY.md`,
+  `CHANGELOG.md`, and `eval/README.md`.
 
 ## Security & privacy
 
