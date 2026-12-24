@@ -43,6 +43,7 @@ This repo is intentionally built step by step so you can follow how a simple RAG
 | 30. Question templates | Clickable prompt starters that prefill common grounded questions | `step/30-prompt-starters` | `3b461e5` | Done |
 | 31. Real upload progress | Server-side upload stage progress via SSE/status endpoint (backward-compatible) | `step/31-upload-progress-sse` | `c414f65` | Done |
 | 32. Background ingestion | Durable SQLite upload jobs, 202 background mode, reconnect-safe SSE | `step/32-background-upload-jobs` | `1db2e78` | Done |
+| 33. Eval metrics & source link | Retrieval-aware metrics (recall@k/MRR), extended gold set, copy source page link | `step/33-eval-metrics-source-link` | `f517de8` | Done |
 
 ## What each step means (learning)
 
@@ -199,6 +200,11 @@ This repo is intentionally built step by step so you can follow how a simple RAG
 **Human problem:** slow OCR/embedding uploads block the request and progress is lost on reconnect/restart.
 **RAG/engineering concepts:** background workers, SQLite job persistence, SSE revisions (`Last-Event-ID`), restart-safe failure detection.
 **Key additions:** `app/services/job_store.py`, optional `background=true` (`202`) on `POST /upload`, `/upload/jobs`, reconnect-safe SSE, UI polling fallback; synchronous `201` contract preserved.
+
+### Step 33 - Retrieval-aware evaluation + source link copy
+**Human problem:** pass/fail scores hide whether retrieval or generation failed, and users want a shareable link to the exact cited page.
+**RAG/engineering concepts:** recall@k, hit@k, MRR, negative test cases, provenance links.
+**Key additions:** `eval/metrics.py`, `eval/gold_clinic_extended.json`, metrics in eval reports/history, "Copy page link" button on source cards; no API contract change.
 
 ## Branch / milestone convention
 

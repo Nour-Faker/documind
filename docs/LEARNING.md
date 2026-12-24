@@ -257,6 +257,7 @@ This is a lightweight sanity eval, useful for regression checks and learning.
 ## 10. Good next improvements
 
 - Real upload progress transport options (SSE vs polling) and background jobs
+- Retrieval metrics (recall@k, MRR) vs answer-level evaluation
 - Better eval metrics (faithfulness/relevance scoring, more cases)
 - Auth + multi-user document isolation
 - Metadata DB for documents/users

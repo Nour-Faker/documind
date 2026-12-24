@@ -105,7 +105,7 @@ For incremental answers, use `POST /api/v1/ask/stream` with the **same JSON body
 - `done`: final answer/citations (same fields as `/ask`)
 - `error`: provider failure detail
 
-Each returned source can be expanded/copied in the UI. Answer citations such as `(page 2, chunk 4)` are clickable and jump to the matching source card.
+Each returned source can be expanded/copied in the UI, opened at its original PDF page, or shared via **Copy page link**. Answer citations such as `(page 2, chunk 4)` are clickable and jump to the matching source card.
 
 Example:
 

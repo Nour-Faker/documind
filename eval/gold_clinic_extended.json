@@ -1,0 +1,58 @@
+[
+  {
+    "id": "hours",
+    "question": "What are the clinic hours?",
+    "expected_grounded": true,
+    "expected_pages": [1],
+    "expected_answer_keywords": ["monday", "friday", "8:00", "saturday", "9:00"]
+  },
+  {
+    "id": "hours_paraphrase",
+    "question": "On which days is the clinic closed, and when does it open on weekends?",
+    "expected_grounded": true,
+    "expected_pages": [1],
+    "expected_answer_keywords": ["sunday", "closed", "saturday", "9:00"]
+  },
+  {
+    "id": "cost_waiver",
+    "question": "How much does a standard visit cost, and what if I can't pay?",
+    "expected_grounded": true,
+    "expected_pages": [2],
+    "expected_answer_keywords": ["20", "tnd", "waiver"]
+  },
+  {
+    "id": "appointment_booking",
+    "question": "How do I book an appointment and what should I bring?",
+    "expected_grounded": true,
+    "expected_pages": [2],
+    "expected_answer_keywords": ["call", "id card", "records"]
+  },
+  {
+    "id": "missed_dose",
+    "question": "What should I do if I miss a medication dose?",
+    "expected_grounded": true,
+    "expected_pages": [3],
+    "expected_answer_keywords": ["miss", "dose", "remember", "next dose"]
+  },
+  {
+    "id": "when_to_return_paraphrase",
+    "question": "After visiting, what symptoms mean I should come back or seek emergency care?",
+    "expected_grounded": true,
+    "expected_pages": [3],
+    "expected_answer_keywords": ["48 hours", "39", "breathing"]
+  },
+  {
+    "id": "out_of_scope_dental",
+    "question": "Does the clinic offer dental surgery?",
+    "expected_grounded": false,
+    "expected_pages": [],
+    "expected_answer_keywords": ["cannot find this information"]
+  },
+  {
+    "id": "out_of_scope_pricing",
+    "question": "What is the price of the MRI scanner at this clinic?",
+    "expected_grounded": false,
+    "expected_pages": [],
+    "expected_answer_keywords": ["cannot find this information"]
+  }
+]

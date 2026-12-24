@@ -8,6 +8,11 @@ from pathlib import Path
 from typing import Dict, List
 from uuid import uuid4
 
+try:
+    from eval.metrics import case_metrics, summarize_metrics
+except ImportError:  # running as `python eval/run_eval.py`
+    from metrics import case_metrics, summarize_metrics
+
 
 def _post_json(url: str, payload: Dict) -> Dict:
     data = json.dumps(payload).encode("utf-8")
@@ -75,6 +80,7 @@ def evaluate_case(base_url: str, doc_id: str, case: Dict, retrieval_mode: str) -
     expected_grounded = bool(case.get("expected_grounded"))
     expected_pages = case.get("expected_pages", []) or []
     expected_keywords = case.get("expected_answer_keywords", []) or []
+    top_k = int(case.get("top_k", 5))
 
     grounded_ok = grounded == expected_grounded
     page_ok = True
@@ -96,8 +102,10 @@ def evaluate_case(base_url: str, doc_id: str, case: Dict, retrieval_mode: str) -
         "grounded_ok": grounded_ok,
         "pages": pages,
         "expected_pages": expected_pages,
+        "top_k": top_k,
         "page_ok": page_ok,
         "keyword_ok": keyword_ok,
+        "metrics": case_metrics(pages, expected_pages, k=top_k),
         "answer_preview": answer[:220],
         "source_count": len(sources),
     }
@@ -113,6 +121,7 @@ def run_mode(base_url: str, doc_id: str, cases: List[Dict], mode: str) -> Dict:
         "passed": passed,
         "failed": total - passed,
         "pass_rate": round((passed / total) * 100, 2) if total else 0.0,
+        "metrics": summarize_metrics(results),
         "results": results,
     }
 
@@ -144,6 +153,7 @@ def _append_history(history_path: Path, summary: Dict) -> None:
             "passed": run.get("passed"),
             "failed": run.get("failed"),
             "pass_rate": run.get("pass_rate"),
+            "metrics": run.get("metrics", {}),
         })
 
     history_path.write_text(json.dumps(rows, indent=2, ensure_ascii=False), encoding="utf-8")
@@ -205,7 +215,13 @@ def main():
 
     print(json.dumps({k: v for k, v in summary.items() if k not in ("results", "runs")}, indent=2))
     for run in runs:
+        m = run.get("metrics", {})
         print(f"\nMode: {run['retrieval_mode']}  pass_rate={run['pass_rate']}% ({run['passed']}/{run['total']})")
+        print(
+            f"  retrieval: hit@{5}={m.get('retrieval_hit_at_k_pct')}% "
+            f"mean_recall@{5}={m.get('mean_recall_at_k')} MRR={m.get('mrr')} "
+            f"grounded_accuracy={m.get('grounded_accuracy_pct')}%"
+        )
         for r in run["results"]:
             status = "PASS" if r.get("passed") else "FAIL"
             print(f"[{status}] {r.get('id')}: grounded={r.get('grounded')} pages={r.get('pages')} keyword_ok={r.get('keyword_ok')}")
