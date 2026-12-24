@@ -397,6 +397,13 @@
           <input id="pdf" type="file" accept=".pdf,.txt,.md,application/pdf,text/plain,text/markdown" />
         </div>
         <div class="row tight" style="margin-top:12px;">
+          <label for="chunkStrategy" class="muted" style="font-size:0.85rem;">Chunking</label>
+          <select id="chunkStrategy" title="How to split the document before embedding">
+            <option value="recursive">Recursive (default)</option>
+            <option value="headings">Heading-aware</option>
+          </select>
+        </div>
+        <div class="row tight" style="margin-top:10px;">
           <button id="uploadBtn" type="button">Upload &amp; index</button>
           <button id="refreshDocs" type="button" class="secondary">Refresh</button>
         </div>
@@ -956,6 +963,7 @@ function docMetaLine(d) {
   if (type) parts.push(type);
   if (d.pages !== null && d.pages !== undefined) parts.push(`${d.pages} page${Number(d.pages) === 1 ? '' : 's'}`);
   parts.push(`${d.chunks_stored} chunks`);
+  if (d.chunk_strategy) parts.push(`${d.chunk_strategy} chunking`);
   if (d.ocr_used === true) parts.push('OCR used');
   if (d.ocr_used === false) parts.push('No OCR');
   parts.push(d.has_original_file ? 'original file available' : 'no original file');
@@ -1282,7 +1290,8 @@ async function uploadFile(file) {
   try {
     const fd = new FormData();
     fd.append('file', file);
-    const res = await fetch(`/api/v1/upload?upload_id=${encodeURIComponent(uploadId)}&background=true`, { method: 'POST', body: fd });
+    const strategy = $('chunkStrategy') ? $('chunkStrategy').value : 'recursive';
+    const res = await fetch(`/api/v1/upload?upload_id=${encodeURIComponent(uploadId)}&background=true&chunk_strategy=${encodeURIComponent(strategy)}`, { method: 'POST', body: fd });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.detail || JSON.stringify(data));
 

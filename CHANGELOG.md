@@ -2,6 +2,12 @@
 
 Milestone-based history. See `docs/TRACEABILITY.md` for the full branch/commit log.
 
+## v1.27.0 - Heading-aware chunking & A/B evaluation (Step 37)
+- Added optional `chunk_strategy=headings` on `POST /api/v1/upload` (sync and `background=true`); default `recursive` is unchanged.
+- Heading-aware chunks carry section headings into the embedded text and expose `heading` + `chunk_strategy` metadata.
+- Added `eval/compare_chunking.py` to A/B test recursive vs heading-aware chunking on identical gold questions.
+- UI exposes a chunking selector and displays the indexed strategy; document detail reports `chunk_strategy`.
+
 ## v1.26.0 - Per-stage pipeline timing (Step 36)
 - Added `app/services/timing.py` with a request-scoped `StageTimer` and `format_timing`.
 - `AskResponse.timing` and SSE `meta.timing` now report `validate`, `retrieve`, `rerank`, `generate`, `first_token_ms`, and `total_ms` (additive).

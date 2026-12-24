@@ -47,6 +47,7 @@ This repo is intentionally built step by step so you can follow how a simple RAG
 | 34. UI/UX redesign | Responsive design system, light/dark themes, stats bar, toasts, accessible controls | `step/34-ui-ux-redesign` | `5f4acff` | Done |
 | 35. Demo kit & repo polish | Scripted demo, curated samples, screenshots, LICENSE/CONTRIBUTING/CHANGELOG, badges, CI JS check | `step/35-demo-kit-github-polish` | `f9f7e10` | Done |
 | 36. Stage timing | Request-scoped timing for validate/retrieve/rerank/generate in API, SSE meta/done, and UI | `step/36-stage-timing` | `edfc0e3` | Done |
+| 37. Heading-aware chunking & A/B eval | Optional `chunk_strategy=headings`, metadata, `eval/compare_chunking.py`, UI selector | `step/37-heading-chunking-ab` | _pending_ | In progress |
 
 ## What each step means (learning)
 
@@ -223,6 +224,11 @@ This repo is intentionally built step by step so you can follow how a simple RAG
 **Human problem:** slow local LLM/OCR answers gave no clue whether time was spent retrieving, reranking, or generating.
 **RAG/engineering concepts:** request-scoped observability, `ContextVar`-based instrumentation, additive API evolution, time-to-first-token.
 **Key additions:** `app/services/timing.py`, optional `timing` on `AskResponse`, SSE `meta.timing`, UI pipeline timing line + Markdown export line; no behavioral or contract changes.
+
+### Step 37 - Heading-aware chunking & A/B evaluation
+**Human problem:** fixed-size recursive splits can separate a section title from its content, hurting retrieval on structured documents.
+**RAG/engineering concepts:** chunk boundary strategies, heading-prefix context enrichment, controlled A/B evaluation, retrieval metric deltas.
+**Key additions:** `strategy` in `app/services/chunker.py`, `chunk_strategy` upload parameter + stored metadata, `eval/compare_chunking.py`, UI chunking selector; default behavior unchanged.
 
 ## Branch / milestone convention
 

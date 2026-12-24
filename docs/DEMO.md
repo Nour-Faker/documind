@@ -83,6 +83,7 @@ With the API running, run the gold evaluation set from another terminal:
 ```bash
 .\venv\Scripts\python.exe eval\run_eval.py --gold eval/gold_clinic_extended.json
 .\venv\Scripts\python.exe eval\run_eval.py --compare
+.\venv\Scripts\python.exe eval\compare_chunking.py
 .\venv\Scripts\python.exe eval\make_dashboard.py
 ```
 

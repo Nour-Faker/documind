@@ -15,11 +15,12 @@ This is a lightweight sanity evaluation (not a full benchmark).
 
 ## Files
 
-- `gold_clinic.json` 
-- `gold_clinic_extended.json` - extended gold set (paraphrases + negative cases)
-- `metrics.py` - retrieval-aware metrics helpers— gold questions/expectations
+- `gold_clinic.json` — base gold questions/expectations
+- `gold_clinic_extended.json` — extended gold set (paraphrases + negative cases)
+- `metrics.py` — retrieval-aware metrics helpers
 - `sample-clinic-guide.pdf` — sample document used for the eval
 - `run_eval.py` — runs eval against a running API
+- `compare_chunking.py` — A/B compares `recursive` vs `headings` chunking on the same document
 - `make_dashboard.py` — builds a Markdown dashboard from history
 - `reports/latest-report.json` — latest run report
 - `reports/history.json` — run history (appended per run)
@@ -40,6 +41,7 @@ Optional:
 ```powershell
 # Compare hybrid vs vector (recommended)
 .\venv\Scripts\python.exe eval\run_eval.py --compare
+.\venv\Scripts\python.exe eval\compare_chunking.py
 
 # Use an already indexed document
 .\venv\Scripts\python.exe eval\run_eval.py --doc-id <DOC_ID>

@@ -62,7 +62,7 @@ def test_background_upload_returns_202_and_reaches_done(tmp_path, monkeypatch):
     monkeypatch.setattr(file_store, "UPLOADS_DIR", tmp_path)
     monkeypatch.setattr(file_store, "MAX_UPLOAD_MB", 25)
     monkeypatch.setattr(upload, "extract_text_from_bytes", lambda content, filename="x.pdf": ("[[PAGE 1]]\nHello world", 1, False))
-    monkeypatch.setattr(upload, "chunk_text", lambda text: [{"text": "Hello world", "chunk_index": 0, "page_number": 1}])
+    monkeypatch.setattr(upload, "chunk_text", lambda text, **kwargs: [{"text": "Hello world", "chunk_index": 0, "page_number": 1}])
     stored = {}
 
     def fake_store(doc_id, chunks, source_filename="", **kwargs):

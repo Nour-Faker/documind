@@ -10,7 +10,7 @@ def test_upload_stores_and_serves_original_file(tmp_path, monkeypatch):
     monkeypatch.setattr(file_store, "MAX_UPLOAD_MB", 25)
 
     monkeypatch.setattr(upload, "extract_text_from_bytes", lambda content, filename="x.pdf": ("[[PAGE 1]]\nHello world", 1, False))
-    monkeypatch.setattr(upload, "chunk_text", lambda text: [{"text": "Hello world", "chunk_index": 0, "page_number": 1}])
+    monkeypatch.setattr(upload, "chunk_text", lambda text, **kwargs: [{"text": "Hello world", "chunk_index": 0, "page_number": 1}])
     stored = {}
     progress = []
     monkeypatch.setattr(upload, "set_progress", lambda job_id, **kw: progress.append((job_id, kw["stage"], kw["status"])) )

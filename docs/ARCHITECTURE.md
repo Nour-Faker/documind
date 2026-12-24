@@ -91,7 +91,7 @@ It is intentionally local-first and explicit (no black-box RAG framework orchest
 | Chat store | `app/services/chat_store.py` | SQLite-backed per-document chat sessions/messages for follow-up context, with rename and clear-messages operations. |
 | Schemas | `app/models.py` | Pydantic request/response contracts and API validation. |
 | Web UI | `app/static/index.html` | Static UI for upload (picker + drag-and-drop + stage feedback)/list/ask/delete, chat sessions (create/rename/clear/delete/filter/export, recency-sorted, doc-mismatch guardrails), streaming answers (stop/regenerate/timing/copy/auto-scroll), inspectable sources with original-file links, document metadata/detail panel, and Markdown answer/session export, keyboard shortcuts, prompt starters. |
-| Evaluation | `eval/run_eval.py`, `eval/gold_clinic.json`, `eval/make_dashboard.py` | Runs API-level eval cases, saves reports/history, generates markdown dashboard. |
+| Evaluation | `eval/run_eval.py`, `eval/compare_chunking.py`, `eval/metrics.py`, `eval/gold_clinic*.json`, `eval/make_dashboard.py` | Runs API-level eval cases, A/B chunking comparisons, metric summaries, reports/history, and a markdown dashboard. |
 | Tests/CI | `tests/*`, `.github/workflows/ci.yml` | Unit tests for core retrieval/chunking/chat logic; CI runs pytest on push/PR. |
 
 ## 4. Indexing flow (upload)
@@ -242,6 +242,7 @@ See `.env.example`.
 - `/health` exposes active config/provider/model names.
 - `/debug/{doc_id}` exposes collection/chunk inspection for development.
 - `eval/run_eval.py` measures end-to-end behavior (grounded flag, expected page, keyword signals) and supports hybrid vs vector comparison.
+- **Chunking strategies**: `POST /api/v1/upload?chunk_strategy=recursive|headings` (default `recursive`). The `headings` strategy splits each page on Markdown `#`, ALL-CAPS, and `Label:` headings, prefixes each chunk with its heading for retrieval context, and stores `chunk_strategy` in document metadata. `eval/compare_chunking.py` indexes the same document twice and compares hit@5, mean recall@5, MRR, grounded accuracy, and pass rate (delta = headings - recursive).
 - `eval/make_dashboard.py` renders a markdown summary from accumulated history.
 
 ## 11. Known limitations

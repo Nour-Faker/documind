@@ -55,6 +55,7 @@ def store_chunks(
     file_type: str = "",
     pages: int | None = None,
     ocr_used: bool | None = None,
+    chunk_strategy: str = "",
 ) -> int:
     if not chunks:
         return 0
@@ -80,6 +81,8 @@ def store_chunks(
             meta["pages"] = int(pages)
         if ocr_used is not None:
             meta["ocr_used"] = bool(ocr_used)
+        if chunk_strategy:
+            meta["chunk_strategy"] = chunk_strategy
         if c.get("page_number") is not None:
             meta["page_number"] = int(c["page_number"])
         metadatas.append(meta)
@@ -281,6 +284,7 @@ def _doc_info_from_meta(doc_id: str, count: int, m: Dict) -> Dict:
         "file_type": file_type,
         "pages": int(pages) if pages is not None and str(pages).strip() != "" else None,
         "ocr_used": bool(ocr_used) if ocr_used is not None else None,
+        "chunk_strategy": m.get("chunk_strategy") or None,
         "has_original_file": find_upload(doc_id) is not None,
     }
 

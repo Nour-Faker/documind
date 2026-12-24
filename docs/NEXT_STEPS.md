@@ -22,7 +22,12 @@ Steps 1-35 are complete and pushed; the items below are future enhancements.
 - **PII warning / deployment guidance**
 - **Secret hygiene** (keep `.env` local, rotate exposed keys)
 
-## Suggested next implementation (Step 36)
+## Completed (Steps 36-37)
+- Step 36: per-stage pipeline timing in API, SSE, and UI.
+- Step 37: heading-aware chunking + `eval/compare_chunking.py` A/B evaluation.
+
+## Previously suggested next implementation (Step 36 - done)
+
 
 **Heading-aware chunking + A/B retrieval evaluation**
 
