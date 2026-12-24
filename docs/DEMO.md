@@ -3,6 +3,9 @@
 A scripted demo you can run locally to show **grounded retrieval, inspectable citations,
 follow-up sessions, OCR fallback, and evaluation** — without exposing real data.
 
+For the underlying concepts, models, and exact logic behind every step of this demo, see
+[`DEEP_DIVE.md`](DEEP_DIVE.md), [`MODELS.md`](MODELS.md), and [`GLOSSARY.md`](GLOSSARY.md).
+
 ![DocuMind dark UI](images/ui-preview.png)
 
 <details>

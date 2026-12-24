@@ -2,6 +2,8 @@
 
 This document explains how DocuMind is structured, how data flows through it, and the main design decisions.
 
+> For a complete, line-by-line explanation of every concept, model, and formula, see [`DEEP_DIVE.md`](DEEP_DIVE.md), [`MODELS.md`](MODELS.md), [`API_REFERENCE.md`](API_REFERENCE.md), and [`GLOSSARY.md`](GLOSSARY.md).
+
 ## 1. System goal
 
 DocuMind solves a practical "document overload" problem: a person has long documents (PDF/TXT/MD) and needs a trustworthy answer quickly.
@@ -99,7 +101,7 @@ It is intentionally local-first and explicit (no black-box RAG framework orchest
 Endpoint: `POST /api/v1/upload`
 
 1. **Validate input** (`upload.py`)
-   - Accepts `.pdf`, `.txt`, `.md` / `.markdown`.
+   - Accepts `.pdf`, `.txt`, `.md`.
    - Rejects unsupported extensions.
 2. **Read/decode text**
    - PDF: `extract_text()` in `services/pdf.py` (page-aware).
@@ -224,8 +226,7 @@ See `.env.example`.
 | `CHAT_DB_PATH` | `./chat_history.db` | SQLite file for persisted chat sessions/messages |
 | `UPLOADS_DIR` | `./uploads` | Local storage for original uploaded files |
 | `MAX_UPLOAD_MB` | `25` | Upload size limit (MB) |
-| `UPLOADS_DIR` | `./uploads` | Local storage for original uploaded files |
-| `MAX_UPLOAD_MB` | `25` | Upload size limit (MB) |
+| `JOBS_DB_PATH` | `./upload_jobs.db` | SQLite file for durable background upload jobs |
 
 ## 9. Failure modes and safeguards
 
@@ -247,11 +248,10 @@ See `.env.example`.
 
 ## 11. Known limitations
 
-- No authentication/multi-user isolation.
-- Chat session DB is local SQLite (no auth / multi-user isolation).
+- No authentication/multi-user isolation (chat DB, job DB, Chroma, and uploads are shared on one server instance).
+- `grounded` is a refusal-marker heuristic, not formal entailment verification.
 - OCR quality depends on scan quality.
 - Eval is lightweight (sanity checks), not a full benchmark suite.
 - Small local models may produce weaker answers even when retrieval is correct.
-- Document metadata is inferred from Chroma metadata (no separate metadata DB).
-- Original files are stored locally in `UPLOADS_DIR` (no per-user isolation). Documents indexed before Step 18 may not have a stored original file.
-- Original files are stored locally in `UPLOADS_DIR` (no per-user isolation); docs indexed before Step 18 have no stored original file.
+- Document metadata is inferred from repeated Chroma chunk metadata (no separate metadata DB).
+- Original files are stored locally in `UPLOADS_DIR` (no per-user isolation); documents indexed before Step 18 have no stored original file.

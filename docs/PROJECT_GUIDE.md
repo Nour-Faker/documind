@@ -163,6 +163,7 @@ See `.env.example`.
 - `CHROMA_PATH`: local Chroma persistence path
 - `OCR_ENABLED`: enable/disable OCR fallback for scanned PDFs
 - `CHAT_DB_PATH`: local SQLite file for chat sessions/messages
+- `JOBS_DB_PATH`: local SQLite file for durable background upload jobs
 - `UPLOADS_DIR`: local folder for original uploaded files
 - `MAX_UPLOAD_MB`: max upload size in MB
 
@@ -205,6 +206,10 @@ GitHub Actions runs the same tests on push/PR (`.github/workflows/ci.yml`).
 
 ## 10) Where to learn more
 
+- **Complete concept/model/logic reference**: `docs/DEEP_DIVE.md`
+- **Model math and worked examples**: `docs/MODELS.md`
+- **Full API & SSE reference**: `docs/API_REFERENCE.md`
+- **Plain-English glossary**: `docs/GLOSSARY.md`
 - Architecture and data flow: `docs/ARCHITECTURE.md`
 - Tool-by-tool explanation: `docs/LEARNING.md`
 - Milestone history: `docs/TRACEABILITY.md`

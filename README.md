@@ -71,7 +71,19 @@ Store in ChromaDB ----------> Rerank top candidates
                               -> click citation -> source card / original PDF page
 ```
 
-More detail: `docs/ARCHITECTURE.md` and `docs/LEARNING.md`.
+### Documentation map
+
+| Want to understand… | Read |
+|---|---|
+| **Every concept, model, and line of logic** | [`docs/DEEP_DIVE.md`](docs/DEEP_DIVE.md) |
+| **The models and the math** (embeddings, BM25, fusion, cross-encoder, LLM, OCR) | [`docs/MODELS.md`](docs/MODELS.md) |
+| **Complete HTTP API, schemas, SSE frames, error codes** | [`docs/API_REFERENCE.md`](docs/API_REFERENCE.md) |
+| **Plain-English RAG glossary** | [`docs/GLOSSARY.md`](docs/GLOSSARY.md) |
+| System architecture & design decisions | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) |
+| Beginner reading order & tool primer | [`docs/LEARNING.md`](docs/LEARNING.md) |
+| Practical usage & troubleshooting | [`docs/PROJECT_GUIDE.md`](docs/PROJECT_GUIDE.md) |
+| Scripted 5-minute demo | [`docs/DEMO.md`](docs/DEMO.md) |
+| 37-step branch/commit history | [`docs/TRACEABILITY.md`](docs/TRACEABILITY.md) |
 
 ## RAG logic (how an answer is produced)
 
@@ -228,6 +240,7 @@ Copy `.env.example` to `.env` as needed.
 | `CHAT_DB_PATH` | `./chat_history.db` | SQLite file for chat sessions/messages |
 | `UPLOADS_DIR` | `./uploads` | Local storage for original uploaded files (used by citation links) |
 | `MAX_UPLOAD_MB` | `25` | Max upload size in MB |
+| `JOBS_DB_PATH` | `./upload_jobs.db` | SQLite file for durable background upload jobs |
 
 ### Switch to Hugging Face (optional)
 
@@ -404,6 +417,7 @@ This repo is intentionally built as milestones (branches + commits):
 - Step 35: demo kit, screenshots, and GitHub presentation polish
 - Step 36: per-stage pipeline timing (API + UI observability)
 - Step 37: optional heading-aware chunking + repeatable A/B evaluation
+- Step 38: complete documentation suite (deep dive, model math, API reference, glossary)
 
 See the full log in `docs/TRACEABILITY.md`. Also see [`CHANGELOG.md`](CHANGELOG.md) for the
 release summary and [`CONTRIBUTING.md`](CONTRIBUTING.md) for the milestone workflow.

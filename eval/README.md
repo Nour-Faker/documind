@@ -13,6 +13,9 @@ For each question in `gold_clinic.json`:
 
 This is a lightweight sanity evaluation (not a full benchmark).
 
+For the exact metric formulas, diagnostic interpretation, and gold-case schema, see
+[`docs/MODELS.md` §8](../docs/MODELS.md) and [`docs/DEEP_DIVE.md` §10](../docs/DEEP_DIVE.md).
+
 ## Files
 
 - `gold_clinic.json` — base gold questions/expectations
