@@ -259,6 +259,7 @@ This is a lightweight sanity eval, useful for regression checks and learning.
 - Real upload progress transport options (SSE vs polling) and background jobs
 - Retrieval metrics (recall@k, MRR) vs answer-level evaluation
 - CSS design tokens, light/dark theming, responsive layout, and accessible status regions (`aria-live`)
+- Demo-driven evaluation: combining positive, paraphrase, and negative questions to verify grounding
 - Better eval metrics (faithfulness/relevance scoring, more cases)
 - Auth + multi-user document isolation
 - Metadata DB for documents/users

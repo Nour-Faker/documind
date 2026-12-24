@@ -20,3 +20,7 @@ jobs:
         env:
           PYTHONPATH: ${{ github.workspace }}
         run: python -m pytest -q
+      - name: Check UI JavaScript syntax
+        run: |
+          python -c "import re,pathlib; p=pathlib.Path('app/static/index.html'); pathlib.Path('ui_check.js').write_text(re.search(r'<script>(.*?)</script>',p.read_text(encoding='utf-8'),re.S).group(1),encoding='utf-8')"
+          node --check ui_check.js

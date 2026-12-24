@@ -173,7 +173,7 @@ def main():
 
     base_url = args.base_url.rstrip("/")
     gold_path = Path(args.gold)
-    cases = json.loads(gold_path.read_text(encoding="utf-8"))
+    cases = json.loads(gold_path.read_text(encoding="utf-8-sig"))
 
     doc_id = args.doc_id
     upload_info = None

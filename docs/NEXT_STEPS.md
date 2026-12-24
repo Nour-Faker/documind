@@ -1,40 +1,36 @@
 # What to Add Next (Prioritized)
 
 This roadmap focuses on making DocuMind more useful in the real world and better for learning RAG.
+Steps 1-35 are complete and pushed; the items below are future enhancements.
 
-## Priority 1 - Demo & repo presentation (recommended next)
-- **Demo kit**
-  - Curated sample documents with a scripted 5-minute walkthrough, expected grounded/ungrounded outputs, and troubleshooting.
-  - Screenshots/readme preview so GitHub visitors understand the app in 10 seconds.
-- **GitHub polish**
-  - README badges, quick-start, architecture diagram, API reference, limitations, `LICENSE`, `CONTRIBUTING.md`, `CHANGELOG.md`.
-
-## Priority 2 - RAG quality
-- **Stronger evaluation**
-  - Add gold cases for multiple documents and more tricky negatives.
+## Priority 1 - RAG quality
 - **Chunking experiments**
   - Tune chunk size/overlap per file type; try heading-aware chunking.
+  - Measure impact with `eval/run_eval.py --compare` and `eval/metrics.py`.
 - **Retrieval tuning**
-  - Tune hybrid weights (`vector` vs `BM25`), top-k candidate sizes, thresholds.
+  - Tune BM25/vector hybrid weights, top-k candidate sizes, rerank thresholds.
+- **Stronger evaluation**
+  - Add multi-document gold cases and more tricky negatives/paraphrases.
 
-## Priority 3 - Product/engineering
-- **Auth + per-user document isolation**
-- **Persistent metadata DB** (SQLite/Postgres) for docs/users/eval metadata
-- **Observability**: structured logs + timing per stage (extract/chunk/embed/retrieve/rerank/generate)
+## Priority 2 - Product/engineering
+- **Auth + per-user document isolation** (required before any shared deployment)
+- **Persistent metadata DB** (SQLite/Postgres) for doc metadata, jobs, and eval history
+- **Observability**: structured logs + per-stage timing (extract/chunk/embed/retrieve/rerank/generate)
 
-## Priority 4 - Safety and polish
+## Priority 3 - Safety and operations
 - **Rate limiting / abuse protection**
 - **PII warning / deployment guidance**
 - **Secret hygiene** (keep `.env` local, rotate exposed keys)
 
-## Suggested next implementation (Step 35)
+## Suggested next implementation (Step 36)
 
-**Demo kit + polished GitHub presentation**
+**Heading-aware chunking + A/B retrieval evaluation**
 
-Why this is a strong next step:
-- The backend, retrieval, evaluation, and UI are complete; the remaining gap is making the project immediately understandable and demoable from GitHub.
+Why: chunk boundaries directly affect citation precision and rerank quality, and the
+eval harness now reports retrieval (`hit@5`, `mean recall@5`, `MRR`) separately from
+answer wording — so improvements are measurable rather than anecdotal.
 
 Suggested scope:
-- `docs/DEMO.md`, `demo/` with curated sample docs and a scripted Q&A flow.
-- `docs/images/` screenshots referenced from `README.md`.
-- `LICENSE`, `CONTRIBUTING.md`, `CHANGELOG.md`, README badges and architecture overview.
+- Add a Markdown/heading-aware chunking strategy in `app/services/chunker.py` (optional).
+- Add unit tests for boundary behavior and run `eval/run_eval.py --compare` on both strategies.
+- Document trade-offs in `docs/ARCHITECTURE.md` and `docs/LEARNING.md`.

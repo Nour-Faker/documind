@@ -1,5 +1,22 @@
 ﻿# DocuMind (RAG Document Q&A)
 
+[![CI](https://github.com/Nour-Faker/documind/actions/workflows/ci.yml/badge.svg)](https://github.com/Nour-Faker/documind/actions/workflows/ci.yml)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](https://www.python.org/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-0.115-009688.svg)](https://fastapi.tiangolo.com/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Local-first](https://img.shields.io/badge/local--first-Ollama%20%2B%20ChromaDB-7c3aed.svg)](https://ollama.com/)
+
+**Upload a document. Ask a question. Verify every answer against the exact source page.**
+
+![DocuMind UI - grounded answer with inspectable citations](docs/images/ui-preview.png)
+
+<details>
+<summary>Preview the light theme</summary>
+
+![DocuMind light theme](docs/images/ui-light-full.png)
+
+</details>
+
 DocuMind is a local-first **Retrieval-Augmented Generation (RAG)** project. You upload a document (PDF/TXT/MD), ask a question, and get a **grounded answer** with cited source chunks (page, chunk index, similarity, rerank score, hybrid score).
 
 It is built to solve a real problem: **document overload**. Instead of reading long files end-to-end, a person can ask a question and verify the answer against the exact retrieved passages.
@@ -125,13 +142,21 @@ app/
     bm25.py               # BM25 keyword scorer
     reranker.py           # cross-encoder reranker
     chat_store.py         # SQLite-backed chat session store
+    job_store.py          # SQLite-backed durable upload jobs
+    upload_progress.py    # progress facade over job_store
   static/
     index.html            # web UI: chat sessions, streaming, inspectable sources
 docs/
+  DEMO.md                 # scripted 5-minute demo + troubleshooting
   ARCHITECTURE.md         # system design and data flow
   LEARNING.md             # tool-by-tool and RAG learning guide
   PROJECT_GUIDE.md        # practical guide
   TRACEABILITY.md         # milestone/branch/commit log
+  images/                 # UI screenshots for README and demo
+demo/
+  sample-clinic-guide.pdf # 3-page digital PDF (citations / page links)
+  sample-scanned-notice.pdf # image-only PDF (OCR fallback)
+  sample-faq.md           # Markdown document (multi-doc demo)
 eval/
   run_eval.py             # API-level evaluation runner
   make_dashboard.py       # history dashboard generator
@@ -140,6 +165,16 @@ eval/
   metrics.py            # recall@k, hit@k, MRR, grounded accuracy
 tests/                    # unit tests (CI)
 ```
+
+## Live demo walkthrough
+
+See [`docs/DEMO.md`](docs/DEMO.md) for a scripted 5-minute walkthrough using the curated
+sample documents in [`demo/`](demo/):
+- digital PDF extraction + page-level citations and original PDF page links
+- follow-up chat sessions + Markdown export
+- negative question showing `grounded=false` (no hallucinated answer)
+- OCR fallback on a scanned/image-only PDF
+- hybrid vs vector evaluation with retrieval metrics (`hit@5`, `mean recall@5`, `MRR`)
 
 ## Quick start (local)
 
@@ -276,6 +311,7 @@ In the web UI:
 - click a citation such as `(page 2, chunk 4)` to jump to its source card
 - use **Show full text** to expand long evidence chunks
 - use **Copy text** to copy the exact retrieved passage
+- use **Open original PDF page** or **Copy page link** to verify/share the cited page
 
 ## Evaluation
 
@@ -312,7 +348,18 @@ Run local unit tests:
 .\venv\Scripts\python.exe -m pytest -q
 ```
 
-CI runs the same unit tests on push/PR via GitHub Actions (`.github/workflows/ci.yml`).
+CI runs the unit tests and checks UI JavaScript syntax on push/PR via GitHub Actions (`.github/workflows/ci.yml`).
+
+### Docker (optional)
+
+```bash
+docker compose up --build
+```
+
+Then open `http://localhost:8000/`. In Docker, point `OLLAMA_HOST` to your host Ollama
+(`http://host.docker.internal:11434`) or run a local Ollama container and set the URL
+accordingly. Data persists in the `chroma_db` volume; local uploads/chat DB are also
+bind-mounted (see `docker-compose.yml`).
 
 ## Project traceability (step-by-step)
 
@@ -351,8 +398,10 @@ This repo is intentionally built as milestones (branches + commits):
 - Step 32: background ingestion + durable upload jobs (SQLite, reconnect-safe SSE)
 - Step 33: retrieval-aware evaluation metrics + copyable source page links
 - Step 34: redesigned responsive UI/UX with light/dark themes and design tokens
+- Step 35: demo kit, screenshots, and GitHub presentation polish
 
-See the full log in `docs/TRACEABILITY.md`.
+See the full log in `docs/TRACEABILITY.md`. Also see [`CHANGELOG.md`](CHANGELOG.md) for the
+release summary and [`CONTRIBUTING.md`](CONTRIBUTING.md) for the milestone workflow.
 
 ## Limitations (honest)
 
