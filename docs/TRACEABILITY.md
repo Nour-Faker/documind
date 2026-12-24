@@ -42,6 +42,7 @@ This repo is intentionally built step by step so you can follow how a simple RAG
 | 29. Keyboard shortcuts | Ctrl/Cmd+Enter to ask, Esc to stop, focus question after upload | `step/29-keyboard-shortcuts` | `fdefcd8` | Done |
 | 30. Question templates | Clickable prompt starters that prefill common grounded questions | `step/30-prompt-starters` | `3b461e5` | Done |
 | 31. Real upload progress | Server-side upload stage progress via SSE/status endpoint (backward-compatible) | `step/31-upload-progress-sse` | `c414f65` | Done |
+| 32. Background ingestion | Durable SQLite upload jobs, 202 background mode, reconnect-safe SSE | `step/32-background-upload-jobs` | _pending_ | In progress |
 
 ## What each step means (learning)
 
@@ -193,6 +194,11 @@ This repo is intentionally built step by step so you can follow how a simple RAG
 **Human problem:** OCR/embedding uploads are slow and users need trustworthy stage feedback.
 **RAG/engineering concepts:** server-side progress tracking, SSE, backward-compatible API evolution.
 **Key additions:** optional `upload_id` on `POST /upload`, in-memory progress tracker, progress status + SSE endpoints, UI consumes real stage events; existing upload contract preserved.
+
+### Step 32 - Background ingestion + durable upload jobs
+**Human problem:** slow OCR/embedding uploads block the request and progress is lost on reconnect/restart.
+**RAG/engineering concepts:** background workers, SQLite job persistence, SSE revisions (`Last-Event-ID`), restart-safe failure detection.
+**Key additions:** `app/services/job_store.py`, optional `background=true` (`202`) on `POST /upload`, `/upload/jobs`, reconnect-safe SSE, UI polling fallback; synchronous `201` contract preserved.
 
 ## Branch / milestone convention
 

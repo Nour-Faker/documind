@@ -14,7 +14,7 @@ It is built to solve a real problem: **document overload**. Instead of reading l
 - **Chat sessions (follow-ups)**: create a session per document so follow-up questions can use recent chat context for retrieval/prompting; rename, clear, filter, reopen, and export recent chats as Markdown. Switching documents clears mismatched sessions to avoid mixing context.
 - **Streaming answers (SSE)**: watch the answer appear token by token in the UI or through `/api/v1/ask/stream`, with stop/regenerate controls, elapsed time, auto-scroll, and copy-answer.
 - **Inspectable citations**: expand/copy source chunks, click citations to jump to evidence, read why each chunk was selected, and open the original PDF page.
-- **Document ingestion**: PDF/TXT/MD upload (file picker or drag-and-drop). PDFs use native extraction first, then OCR fallback for scanned/image-only pages. Real server-side upload stage progress is streamed to the UI (SSE). Original files are stored locally so citations can link back to the source page.
+- **Document ingestion**: PDF/TXT/MD upload (file picker or drag-and-drop). PDFs use native extraction first, then OCR fallback for scanned/image-only pages. Background ingestion with durable (SQLite) job status and reconnect-safe SSE progress; original files are stored locally so citations can link back to the source page.
 - **Document metadata & details**: list file type, pages, OCR/original-file status, indexed time, and expand a Details panel to preview stored chunks.
 - **Local/private by default**: runs with local ChromaDB and local models (Ollama by default; Hugging Face optional).
 - **Simple interfaces**: web UI at `/`, Swagger docs at `/docs`, JSON API under `/api/v1`.
@@ -97,6 +97,7 @@ More detail: `docs/ARCHITECTURE.md` and `docs/LEARNING.md`.
 | Hugging Face (`sentence-transformers`, `transformers`) | Optional LLM/embeddings | Alternative provider when not using Ollama |
 | ChromaDB | Vector database | Local persistent vector storage + similarity search |
 | SQLite (chat_history.db) | Chat session persistence | Keeps follow-up chat history across API restarts |
+| SQLite (upload_jobs.db) | Durable upload job state | Survives reconnects; detects jobs interrupted by a server restart |
 | BM25 (custom `app/services/bm25.py`) | Keyword retrieval | Exact-term matching (names/numbers/IDs) |
 | sentence-transformers CrossEncoder | Reranking | Better relevance scoring than vector similarity alone |
 | PyTorch (`torch`) | Model runtime | Backend for transformer models/reranker |
@@ -204,9 +205,10 @@ Restart the API and **re-index documents** after changing embedding provider/mod
 
 ## API endpoints
 
-- `POST /api/v1/upload` - upload and index a PDF/TXT/MD file (optional `?upload_id=` for progress tracking)
-- `GET /api/v1/upload/progress/{upload_id}` - current upload progress/status
-- `GET /api/v1/upload/progress/{upload_id}/stream` - SSE stream of upload progress
+- `POST /api/v1/upload` - upload and index a PDF/TXT/MD file (optional `?upload_id=` and `?background=true`)
+- `GET /api/v1/upload/jobs` - recent upload jobs and their status
+- `GET /api/v1/upload/progress/{upload_id}` - current durable upload progress/status
+- `GET /api/v1/upload/progress/{upload_id}/stream` - reconnect-safe SSE stream of upload progress (`Last-Event-ID`)
 - `POST /api/v1/ask` - ask a grounded question about one indexed document (optionally with `session_id`)
 - `POST /api/v1/ask/stream` - same request body, streamed answer as Server-Sent Events
 - `GET /api/v1/documents` - list indexed documents
@@ -330,6 +332,7 @@ This repo is intentionally built as milestones (branches + commits):
 - Step 29: keyboard shortcuts (Ctrl/Cmd+Enter ask, Esc stop, focus after upload)
 - Step 30: question templates / prompt starters
 - Step 31: real server-side upload progress (SSE + status endpoint)
+- Step 32: background ingestion + durable upload jobs (SQLite, reconnect-safe SSE)
 
 See the full log in `docs/TRACEABILITY.md`.
 

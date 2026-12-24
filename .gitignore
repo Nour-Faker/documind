@@ -6,3 +6,5 @@ chroma_db/
 eval/reports/
 chat_history.db
 uploads/
+upload_jobs.db
+*.db
