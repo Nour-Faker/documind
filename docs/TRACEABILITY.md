@@ -44,7 +44,7 @@ This repo is intentionally built step by step so you can follow how a simple RAG
 | 31. Real upload progress | Server-side upload stage progress via SSE/status endpoint (backward-compatible) | `step/31-upload-progress-sse` | `c414f65` | Done |
 | 32. Background ingestion | Durable SQLite upload jobs, 202 background mode, reconnect-safe SSE | `step/32-background-upload-jobs` | `1db2e78` | Done |
 | 33. Eval metrics & source link | Retrieval-aware metrics (recall@k/MRR), extended gold set, copy source page link | `step/33-eval-metrics-source-link` | `f517de8` | Done |
-| 34. UI/UX redesign | Responsive design system, light/dark themes, stats bar, toasts, accessible controls | `step/34-ui-ux-redesign` | _pending_ | In progress |
+| 34. UI/UX redesign | Responsive design system, light/dark themes, stats bar, toasts, accessible controls | `step/34-ui-ux-redesign` | `5f4acff` | Done |
 
 ## What each step means (learning)
 
