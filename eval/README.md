@@ -1,4 +1,4 @@
-﻿# Evaluation (RAG quality check)
+# Evaluation (RAG quality check)
 
 This folder contains a small **gold evaluation set** to measure basic RAG behavior.
 
@@ -8,12 +8,16 @@ For each question in `gold_clinic.json`:
 - **Grounding**: did the API return `grounded=true/false` as expected?
 - **Retrieval signal**: did returned source chunks include the expected page?
 - **Answer signal**: does the answer contain expected keywords/phrases?
+- **Retrieval metrics** (`eval/metrics.py`): `recall@k`, `page_hit`, `reciprocal_rank` per case; `hit@5`, `mean_recall@5`, `MRR`, `grounded_accuracy_pct` per run.
+- **Extended gold set**: `eval/gold_clinic_extended.json` adds paraphrases and negative cases.
 
 This is a lightweight sanity evaluation (not a full benchmark).
 
 ## Files
 
-- `gold_clinic.json` — gold questions/expectations
+- `gold_clinic.json` 
+- `gold_clinic_extended.json` - extended gold set (paraphrases + negative cases)
+- `metrics.py` - retrieval-aware metrics helpers— gold questions/expectations
 - `sample-clinic-guide.pdf` — sample document used for the eval
 - `run_eval.py` — runs eval against a running API
 - `make_dashboard.py` — builds a Markdown dashboard from history

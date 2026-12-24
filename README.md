@@ -13,7 +13,7 @@ It is built to solve a real problem: **document overload**. Instead of reading l
 - **Hybrid retrieval**: combines BM25 keyword search + vector semantic search, then reranks with a cross-encoder.
 - **Chat sessions (follow-ups)**: create a session per document so follow-up questions can use recent chat context for retrieval/prompting; rename, clear, filter, reopen, and export recent chats as Markdown. Switching documents clears mismatched sessions to avoid mixing context.
 - **Streaming answers (SSE)**: watch the answer appear token by token in the UI or through `/api/v1/ask/stream`, with stop/regenerate controls, elapsed time, auto-scroll, and copy-answer.
-- **Inspectable citations**: expand/copy source chunks, click citations to jump to evidence, read why each chunk was selected, and open the original PDF page.
+- **Inspectable citations**: expand/copy source chunks, click citations to jump to evidence, read why each chunk was selected, open the original PDF page, and copy a shareable page link.
 - **Document ingestion**: PDF/TXT/MD upload (file picker or drag-and-drop). PDFs use native extraction first, then OCR fallback for scanned/image-only pages. Background ingestion with durable (SQLite) job status and reconnect-safe SSE progress; original files are stored locally so citations can link back to the source page.
 - **Document metadata & details**: list file type, pages, OCR/original-file status, indexed time, and expand a Details panel to preview stored chunks.
 - **Local/private by default**: runs with local ChromaDB and local models (Ollama by default; Hugging Face optional).
@@ -136,6 +136,8 @@ eval/
   run_eval.py             # API-level evaluation runner
   make_dashboard.py       # history dashboard generator
   gold_clinic.json        # sample gold questions
+  gold_clinic_extended.json # paraphrases + negative cases
+  metrics.py            # recall@k, hit@k, MRR, grounded accuracy
 tests/                    # unit tests (CI)
 ```
 
@@ -277,9 +279,14 @@ Run end-to-end evaluation against a running API:
 # compare hybrid vs vector
 .\venv\Scripts\python.exe eval\run_eval.py --compare
 
+# extended gold set (paraphrases + negative cases)
+.\venv\Scripts\python.exe eval\run_eval.py --gold eval/gold_clinic_extended.json
+
 # generate markdown dashboard from history
 .\venv\Scripts\python.exe eval\make_dashboard.py
 ```
+
+Reports separate **retrieval metrics** (`hit@5`, `mean recall@5`, `MRR`) from **answer metrics** (`grounded accuracy`, `keyword pass`, overall pass rate).
 
 Outputs:
 - `eval/reports/latest-report.json`
@@ -333,6 +340,7 @@ This repo is intentionally built as milestones (branches + commits):
 - Step 30: question templates / prompt starters
 - Step 31: real server-side upload progress (SSE + status endpoint)
 - Step 32: background ingestion + durable upload jobs (SQLite, reconnect-safe SSE)
+- Step 33: retrieval-aware evaluation metrics + copyable source page links
 
 See the full log in `docs/TRACEABILITY.md`.
 

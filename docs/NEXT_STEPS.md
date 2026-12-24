@@ -2,20 +2,17 @@
 
 This roadmap focuses on making DocuMind more useful in the real world and better for learning RAG.
 
-## Priority 1 - Real user value (recommended next)
+## Priority 1 - Demo & UX polish (recommended next)
 - **Modern UI/UX redesign**
-  - Why: the current interface is functional but visually plain; a polished design makes the grounded RAG workflow clear and demo-ready.
-  - Learn: design systems (tokens, typography, spacing), responsive layouts, accessible controls, empty/loading states.
+  - Why: the interface is functional but visually plain; a polished design system makes the grounded RAG workflow clear and demo-ready.
+  - Learn: design tokens, responsive layouts, accessible controls, empty/loading states, light/dark theme.
   - Scope: CSS/HTML/UI-only; keep all API contracts and JS behavior intact.
-- **Copy/share link for selected source**
-  - One-click copy of the original-file page link from source cards.
-- **Eval dashboard polish**
-  - Add trend charts/history filters for eval runs.
+- **Demo kit + repo presentation**
+  - Curated sample documents, scripted 5-minute walkthrough, screenshots, polished README with badges and architecture diagram.
 
 ## Priority 2 - RAG quality
 - **Stronger evaluation**
-  - Add more gold cases (multi-doc, tricky negatives, paraphrases).
-  - Track retrieval/rerank metrics separately (recall@k, MRR, hit rate), not just answer keywords.
+  - Add gold cases for multiple documents and more tricky negatives.
 - **Chunking experiments**
   - Tune chunk size/overlap per file type; try heading-aware chunking.
 - **Retrieval tuning**
@@ -27,20 +24,19 @@ This roadmap focuses on making DocuMind more useful in the real world and better
 - **Observability**: structured logs + timing per stage (extract/chunk/embed/retrieve/rerank/generate)
 
 ## Priority 4 - Safety and polish
-- **Upload limits** (size/pages) and clearer error messages (partially done: file size limit + 25 MB cap)
 - **Rate limiting / abuse protection**
 - **PII warning / deployment guidance**
 - **Secret hygiene** (keep `.env` local, rotate exposed keys)
 
-## Suggested next implementation (Step 33)
+## Suggested next implementation (Step 34)
 
-**Retrieval-aware evaluation + source link copy**
+**Modern UI/UX redesign**
 
 Why this is a strong next step:
-- DocuMind's key teaching point is *why* a chunk was selected; measuring retrieval separately from the final answer makes that concrete.
-- Small, testable improvement with no API contract changes.
+- The backend, evaluation, and demo workflow are complete; presentation is now the highest-impact improvement for a GitHub portfolio project.
+- Pure front-end work with no API/RAG contract risk.
 
 Suggested scope:
-- Add `recall@k`, `MRR`, and `grounded accuracy` to `eval/run_eval.py` reports.
-- Extend the gold set with paraphrases and negative cases.
-- Add a one-click "Copy page link" button to source cards.
+- Design tokens (color, typography, radius, spacing, shadows) + light/dark themes.
+- Responsive two-column workspace, clear step hierarchy, feature chips, stats bar, toasts, improved empty/loading states.
+- Accessibility (focus rings, labels, aria-live status) and keyboard shortcut legend.

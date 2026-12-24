@@ -303,6 +303,7 @@ function renderSources(sources) {
       <div class="actions">
         <button class="mini secondary" data-expand="${i}">Show full text</button>
         <button class="mini secondary" data-copy="${i}">Copy text</button>
+        ${fileUrl ? `<button class="mini secondary" data-copy-link="${i}">Copy page link</button>` : ''}
         ${openLink}
       </div>
     </div>`;
@@ -364,6 +365,22 @@ $('sources').addEventListener('click', async (e) => {
       fallbackCopy(text);
     }
     setStatus(askStatus, `Copied source #${idx + 1}.`, 'ok');
+  }
+  const copyLink = e.target.closest('[data-copy-link]');
+  if (copyLink) {
+    const idx = Number(copyLink.dataset.copyLink);
+    const s = lastSources[idx];
+    const docId = docSelect.value;
+    if (!s || !docId) return;
+    const isPdf = (s.source || '').toLowerCase().endsWith('.pdf');
+    const path = `/api/v1/documents/${encodeURIComponent(docId)}/file${isPdf && s.page_number ? '#page=' + encodeURIComponent(s.page_number) : ''}`;
+    const url = new URL(path, window.location.origin).href;
+    try {
+      await navigator.clipboard.writeText(url);
+    } catch (err) {
+      fallbackCopy(url);
+    }
+    setStatus(askStatus, `Copied source #${idx + 1} link${isPdf && s.page_number ? ` (page ${s.page_number})` : ''}.`, 'ok');
   }
 });
 
