@@ -615,13 +615,25 @@ function renderSources(sources) {
   }).join('');
 }
 
+function formatStageTiming(timing) {
+  if (!timing || !Array.isArray(timing.stages) || !timing.stages.length) return '';
+  const fmt = ms => ms >= 1000 ? (ms / 1000).toFixed(1) + 's' : Math.round(ms) + 'ms';
+  const parts = timing.stages.map(s => `${escapeHtml(s.stage)} ${fmt(s.ms)}`);
+  if (timing.first_token_ms !== null && timing.first_token_ms !== undefined) parts.push(`first token ${fmt(timing.first_token_ms)}`);
+  parts.push(`total ${fmt(timing.total_ms)}`);
+  return parts.join(' · ');
+}
+
 function renderAnswer(data) {
   $('answer').innerHTML = linkifyCitations(data.answer, data.sources);
   $('answer').className = 'answer';
   const grounded = data.grounded
     ? '<span class="grounded-yes">Grounded in sources</span>'
     : '<span class="grounded-no">Not found in document</span>';
-  $('answerMeta').innerHTML = `${grounded} <span class="muted">• ${(data.sources || []).length} source chunk(s) • mode ${escapeHtml(data.retrieval_mode || '')} • click a citation to jump to its source</span>`;
+  const timingText = formatStageTiming(data.timing);
+  const timingLine = timingText ? `<div class="muted" style="margin-top:5px;">Pipeline timing: ${timingText}</div>` : '';
+  $('answerMeta').innerHTML = `${grounded} <span class="muted">• ${(data.sources || []).length} source chunk(s) • mode ${escapeHtml(data.retrieval_mode || '')} • click a citation to jump to its source</span>${timingLine}`;
+  $('askMetrics').title = timingText || '';
   renderSources(data.sources || []);
 }
 
@@ -1521,6 +1533,8 @@ function buildMarkdownExport() {
   } else {
     lines.push('## Cited sources', '', partial ? '_(Sources not included for a stopped partial answer.)_' : '_(No source chunks were retrieved.)_', '');
   }
+  const timingText = formatStageTiming(lastAnswerData && lastAnswerData.timing);
+  if (timingText) lines.push('', `Pipeline timing: ${timingText}`);
   lines.push('---', `Exported from DocuMind on ${new Date().toISOString()}.`);
   return lines.join('\n');
 }

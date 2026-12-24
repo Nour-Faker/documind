@@ -292,10 +292,12 @@ The single-page UI at `/` is built with vanilla HTML/CSS/JS (no frontend build s
 `POST /api/v1/ask/stream` accepts the same JSON body as `/api/v1/ask` and returns
 `text/event-stream`. Event sequence:
 
-- `meta`: request identifiers and source count (retrieval already finished)
+- `meta`: request identifiers, source count, and retrieval-stage timings
 - `token`: incremental answer text
-- `done`: final response with `answer`, `grounded`, `sources`, and `chat_history`
+- `done`: final response with `answer`, `grounded`, `sources`, `chat_history`, and `timing`
 - `error`: provider/generation failure detail
+
+Both `/api/v1/ask` and `/api/v1/ask/stream` return an additive `timing` object (`validate`, `retrieve`, `rerank`, `generate` in ms, plus `first_token_ms` for streaming and `total_ms`), rendered as a pipeline timing line in the UI and included in Markdown exports.
 
 The web UI uses this endpoint by default; uncheck **Stream answer** to call the plain JSON endpoint.
 Use **Stop** to cancel an in-flight request and **Regenerate** to rerun the last question. The UI shows elapsed time and streamed chunk/character counts, can auto-scroll while streaming, and can copy or export the latest answer (plain text or Markdown with citations). Shortcuts: **Ctrl/Cmd+Enter** to ask, **Esc** to stop.
@@ -399,6 +401,7 @@ This repo is intentionally built as milestones (branches + commits):
 - Step 33: retrieval-aware evaluation metrics + copyable source page links
 - Step 34: redesigned responsive UI/UX with light/dark themes and design tokens
 - Step 35: demo kit, screenshots, and GitHub presentation polish
+- Step 36: per-stage pipeline timing (API + UI observability)
 
 See the full log in `docs/TRACEABILITY.md`. Also see [`CHANGELOG.md`](CHANGELOG.md) for the
 release summary and [`CONTRIBUTING.md`](CONTRIBUTING.md) for the milestone workflow.

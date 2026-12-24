@@ -46,6 +46,7 @@ This repo is intentionally built step by step so you can follow how a simple RAG
 | 33. Eval metrics & source link | Retrieval-aware metrics (recall@k/MRR), extended gold set, copy source page link | `step/33-eval-metrics-source-link` | `f517de8` | Done |
 | 34. UI/UX redesign | Responsive design system, light/dark themes, stats bar, toasts, accessible controls | `step/34-ui-ux-redesign` | `5f4acff` | Done |
 | 35. Demo kit & repo polish | Scripted demo, curated samples, screenshots, LICENSE/CONTRIBUTING/CHANGELOG, badges, CI JS check | `step/35-demo-kit-github-polish` | `f9f7e10` | Done |
+| 36. Stage timing | Request-scoped timing for validate/retrieve/rerank/generate in API, SSE meta/done, and UI | `step/36-stage-timing` | _pending_ | In progress |
 
 ## What each step means (learning)
 
@@ -217,6 +218,11 @@ This repo is intentionally built step by step so you can follow how a simple RAG
 **Human problem:** a strong local-first project needs a clear story, reproducible demo, and polished repository presentation for GitHub visitors.
 **RAG/engineering concepts:** demo scripting, negative grounding cases, visual documentation, CI hygiene, open-source repo conventions.
 **Key additions:** `docs/DEMO.md`, `demo/` sample documents, `docs/images/` screenshots, `LICENSE`, `CONTRIBUTING.md`, `CHANGELOG.md`, README badges/preview/Docker notes, and UI JS syntax check in CI.
+
+### Step 36 - Per-stage pipeline timing
+**Human problem:** slow local LLM/OCR answers gave no clue whether time was spent retrieving, reranking, or generating.
+**RAG/engineering concepts:** request-scoped observability, `ContextVar`-based instrumentation, additive API evolution, time-to-first-token.
+**Key additions:** `app/services/timing.py`, optional `timing` on `AskResponse`, SSE `meta.timing`, UI pipeline timing line + Markdown export line; no behavioral or contract changes.
 
 ## Branch / milestone convention
 

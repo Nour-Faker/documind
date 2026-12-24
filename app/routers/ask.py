@@ -7,10 +7,11 @@ from typing import Iterator, List, Optional
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
 
-from app.models import AskRequest, AskResponse, ChatMessageModel, SourceChunk
+from app.models import AskRequest, AskResponse, AskTiming, ChatMessageModel, SourceChunk
 from app.services.chat_store import chat_store
 from app.services.reranker import rerank
 from app.services.retriever import get_collection, retrieve_chunks
+from app.services.timing import StageTimer, active_timer, format_timing, stage_context
 
 LLM_PROVIDER = os.getenv("LLM_PROVIDER", "ollama").lower()
 OLLAMA_HOST = os.getenv("OLLAMA_HOST", "http://localhost:11434")
@@ -38,6 +39,7 @@ class PreparedAsk:
     top_results: List[dict]
     history: List[dict]
     direct_answer: Optional[str] = None  # Used when no relevant chunks were found.
+    timing: Optional[dict] = None  # Additive retrieval-stage timings.
 
 
 def _get_ollama_client():
@@ -239,43 +241,48 @@ def _validate_document(doc_id: str) -> None:
 
 def _prepare_ask(request: AskRequest) -> PreparedAsk:
     """Validate doc/session, retrieve+rank evidence, and build the grounded prompt."""
-    _validate_document(request.doc_id)
+    timer = active_timer()
 
-    history: List[dict] = []
-    if request.session_id:
-        session = chat_store.get_session(request.session_id)
-        if not session:
-            raise HTTPException(status_code=404, detail="Chat session not found. Create a session first.")
-        if session.doc_id != request.doc_id:
-            raise HTTPException(status_code=400, detail="session_id does not belong to the provided doc_id.")
-        history = [
-            {"role": m.role, "content": m.content, "created_at": m.created_at, "grounded": m.grounded}
-            for m in chat_store.get_recent_messages(request.session_id, limit=6)
-        ]
+    def _stage(name, fn):
+        if timer is None:
+            return fn()
+        with timer.stage(name):
+            return fn()
 
+    history = _stage("validate", lambda: _load_history(request))
     retrieval_question = _build_retrieval_question(request.question, history)
 
-    candidates = retrieve_chunks(
-        doc_id=request.doc_id,
-        question=retrieval_question,
-        top_k=max(request.top_k * 3, 10),
-        score_threshold=0.15,
-        mode=request.retrieval_mode,
+    candidates = _stage(
+        "retrieve",
+        lambda: retrieve_chunks(
+            doc_id=request.doc_id,
+            question=retrieval_question,
+            top_k=max(request.top_k * 3, 10),
+            score_threshold=0.15,
+            mode=request.retrieval_mode,
+        ),
     )
 
     if not candidates:
-        return PreparedAsk(prompt="", top_results=[], history=history, direct_answer=_NO_CONTEXT_ANSWER)
+        return PreparedAsk(
+            prompt="",
+            top_results=[],
+            history=history,
+            direct_answer=_NO_CONTEXT_ANSWER,
+            timing=timer.to_dict() if timer else None,
+        )
 
-    top_results = rerank(query=retrieval_question, chunks=candidates, top_n=request.top_k)
-    context = _build_context(top_results)
+    def _rerank_and_prompt():
+        top_results = rerank(query=retrieval_question, chunks=candidates, top_n=request.top_k)
+        context = _build_context(top_results)
 
-    language_hint = (
-        f"Answer in {request.language}." if request.language else "Answer in the same language as the question."
-    )
-    style_hint = _style_instruction(request.answer_style)
-    chat_history_text = _build_chat_history_text(history)
+        language_hint = (
+            f"Answer in {request.language}." if request.language else "Answer in the same language as the question."
+        )
+        style_hint = _style_instruction(request.answer_style)
+        chat_history_text = _build_chat_history_text(history)
 
-    prompt = f"""You are a careful document assistant for a RAG (Retrieval-Augmented Generation) system.
+        prompt = f"""You are a careful document assistant for a RAG (Retrieval-Augmented Generation) system.
 Your job is to help a person understand a document by answering their question using ONLY the context below.
 
 Rules:
@@ -294,7 +301,31 @@ Context from the document:
 Current question: {request.question}
 
 Answer:"""
-    return PreparedAsk(prompt=prompt, top_results=top_results, history=history)
+        return prompt, top_results
+
+    prompt, top_results = _stage("rerank", _rerank_and_prompt)
+    return PreparedAsk(
+        prompt=prompt,
+        top_results=top_results,
+        history=history,
+        timing=timer.to_dict() if timer else None,
+    )
+
+
+def _load_history(request: AskRequest) -> List[dict]:
+    """Validate the document/session pair and load recent chat history."""
+    _validate_document(request.doc_id)
+    if not request.session_id:
+        return []
+    session = chat_store.get_session(request.session_id)
+    if not session:
+        raise HTTPException(status_code=404, detail="Chat session not found. Create a session first.")
+    if session.doc_id != request.doc_id:
+        raise HTTPException(status_code=400, detail="session_id does not belong to the provided doc_id.")
+    return [
+        {"role": m.role, "content": m.content, "created_at": m.created_at, "grounded": m.grounded}
+        for m in chat_store.get_recent_messages(request.session_id, limit=6)
+    ]
 
 
 def _explain_source(result: dict, rank: int, retrieval_mode: str) -> tuple[List[str], str]:
@@ -363,9 +394,11 @@ def _stream_events(
     request: AskRequest,
     prepared: PreparedAsk,
     chunk_iterator=None,
+    timer: Optional[StageTimer] = None,
 ) -> Iterator[str]:
     """Server-Sent Events stream: meta -> token* -> done (or error)."""
     source_models = _build_source_models(prepared.top_results, request.retrieval_mode)
+    timer = timer or active_timer() or StageTimer()
 
     def emit(event: str, payload: dict) -> str:
         return _sse_event(event, {"type": event, **payload})
@@ -379,22 +412,26 @@ def _stream_events(
                 "retrieval_mode": request.retrieval_mode,
                 "session_id": request.session_id,
                 "source_count": len(source_models),
+                "timing": prepared.timing or timer.to_dict(),
             },
         )
 
-        if prepared.direct_answer is not None:
-            answer = prepared.direct_answer
-            yield emit("token", {"text": answer})
-        else:
-            get_chunks = chunk_iterator or _iter_answer_chunks
-            parts: List[str] = []
-            for piece in get_chunks(prepared.prompt):
-                if piece:
-                    parts.append(piece)
-                    yield emit("token", {"text": piece})
-            answer = "".join(parts).strip()
-            if not answer:
-                answer = _NOT_FOUND_ANSWER
+        with timer.stage("generate"):
+            if prepared.direct_answer is not None:
+                answer = prepared.direct_answer
+                timer.mark_first_token()
+                yield emit("token", {"text": answer})
+            else:
+                get_chunks = chunk_iterator or _iter_answer_chunks
+                parts: List[str] = []
+                for piece in get_chunks(prepared.prompt):
+                    if piece:
+                        timer.mark_first_token()
+                        parts.append(piece)
+                        yield emit("token", {"text": piece})
+                answer = "".join(parts).strip()
+                if not answer:
+                    answer = _NOT_FOUND_ANSWER
 
         grounded = _is_grounded(answer)
         try:
@@ -413,21 +450,26 @@ def _stream_events(
             retrieval_mode=request.retrieval_mode,
             session_id=request.session_id,
             chat_history=[ChatMessageModel(**m) for m in history],
+            timing=AskTiming(**timer.to_dict(include_first_token=True)),
         )
         yield emit("done", final.model_dump())
+        print(f"[timing] stream {format_timing(final.timing.model_dump())}")
     except Exception as e:
         yield emit("error", {"detail": _llm_error_detail(e)})
 
 
 @router.post("/ask", response_model=AskResponse)
 def ask_question(request: AskRequest):
-    prepared = _prepare_ask(request)
+    timer = StageTimer()
+    with stage_context(timer):
+        prepared = _prepare_ask(request)
 
     if prepared.direct_answer is not None:
         answer = prepared.direct_answer
     else:
         try:
-            answer = _generate_answer(prepared.prompt)
+            with timer.stage("generate"):
+                answer = _generate_answer(prepared.prompt)
         except Exception as e:
             raise HTTPException(status_code=503, detail=_llm_error_detail(e))
         if not answer:
@@ -435,6 +477,8 @@ def ask_question(request: AskRequest):
 
     grounded = _is_grounded(answer)
     history = _save_turn(request, prepared.history, answer, grounded)
+    timing = AskTiming(**timer.to_dict())
+    print(f"[timing] ask {format_timing(timing.model_dump())}")
 
     return AskResponse(
         answer=answer,
@@ -445,6 +489,7 @@ def ask_question(request: AskRequest):
         retrieval_mode=request.retrieval_mode,
         session_id=request.session_id,
         chat_history=[ChatMessageModel(**m) for m in history],
+        timing=timing,
     )
 
 
@@ -453,14 +498,16 @@ def ask_question_stream(request: AskRequest):
     """Stream a grounded answer as Server-Sent Events (SSE).
 
     Event sequence:
-      - meta: request identifiers + source count (retrieval already done)
+      - meta: request identifiers, source count, retrieval timing
       - token: incremental answer text from the LLM
-      - done: final AskResponse (answer, grounded, sources, chat history)
+      - done: final AskResponse (answer, grounded, sources, chat history, timing)
       - error: provider/generation failure detail
     """
-    prepared = _prepare_ask(request)
+    timer = StageTimer()
+    with stage_context(timer):
+        prepared = _prepare_ask(request)
     return StreamingResponse(
-        _stream_events(request, prepared),
+        _stream_events(request, prepared, timer=timer),
         media_type="text/event-stream",
         headers={
             "Cache-Control": "no-cache",

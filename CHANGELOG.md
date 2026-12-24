@@ -2,6 +2,11 @@
 
 Milestone-based history. See `docs/TRACEABILITY.md` for the full branch/commit log.
 
+## v1.26.0 - Per-stage pipeline timing (Step 36)
+- Added `app/services/timing.py` with a request-scoped `StageTimer` and `format_timing`.
+- `AskResponse.timing` and SSE `meta.timing` now report `validate`, `retrieve`, `rerank`, `generate`, `first_token_ms`, and `total_ms` (additive).
+- UI displays a pipeline timing line with tooltip and includes it in Markdown exports.
+
 ## v1.25.0 - Demo kit & GitHub presentation (Step 35)
 - Added `docs/DEMO.md` with a scripted 5-minute walkthrough and troubleshooting table.
 - Added curated sample files in `demo/` (digital PDF, scanned OCR PDF, Markdown FAQ).
