@@ -136,6 +136,7 @@ class DocumentInfo(BaseModel):
     file_type: Optional[str] = None
     pages: Optional[int] = None
     ocr_used: Optional[bool] = None
+    chunk_strategy: Optional[str] = None
     has_original_file: bool = False
 
 
@@ -157,6 +158,7 @@ class DocumentDetail(BaseModel):
     file_type: Optional[str] = None
     pages: Optional[int] = None
     ocr_used: Optional[bool] = None
+    chunk_strategy: Optional[str] = None
     has_original_file: bool = False
     original_file_url: Optional[str] = None
     chunk_previews: List[DocumentChunkPreview] = Field(default_factory=list)

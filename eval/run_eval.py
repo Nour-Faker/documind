@@ -21,7 +21,10 @@ def _post_json(url: str, payload: Dict) -> Dict:
         return json.loads(resp.read().decode("utf-8"))
 
 
-def _upload_pdf(url: str, pdf_path: Path) -> Dict:
+def _upload_pdf(url: str, pdf_path: Path, chunk_strategy: str | None = None) -> Dict:
+    if chunk_strategy:
+        sep = "&" if "?" in url else "?"
+        url = f"{url}{sep}chunk_strategy={chunk_strategy}"
     boundary = f"----rag-eval-{uuid4().hex}"
     filename = pdf_path.name
     pdf_bytes = pdf_path.read_bytes()

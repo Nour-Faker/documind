@@ -136,7 +136,7 @@ app/
   services/
     pdf.py                # PDF extraction + OCR fallback
     file_store.py         # local original-file storage for citation links
-    chunker.py            # page-aware chunking
+    chunker.py            # page-aware + heading-aware chunking
     embedder.py           # embeddings (Ollama/HF)
     retriever.py          # Chroma storage + vector/BM25/hybrid retrieval
     bm25.py               # BM25 keyword scorer
@@ -328,6 +328,7 @@ Run end-to-end evaluation against a running API:
 
 # extended gold set (paraphrases + negative cases)
 .\venv\Scripts\python.exe eval\run_eval.py --gold eval/gold_clinic_extended.json
+.\venv\Scripts\python.exe eval\compare_chunking.py  # A/B: recursive vs heading-aware
 
 # generate markdown dashboard from history
 .\venv\Scripts\python.exe eval\make_dashboard.py
@@ -402,6 +403,7 @@ This repo is intentionally built as milestones (branches + commits):
 - Step 34: redesigned responsive UI/UX with light/dark themes and design tokens
 - Step 35: demo kit, screenshots, and GitHub presentation polish
 - Step 36: per-stage pipeline timing (API + UI observability)
+- Step 37: optional heading-aware chunking + repeatable A/B evaluation
 
 See the full log in `docs/TRACEABILITY.md`. Also see [`CHANGELOG.md`](CHANGELOG.md) for the
 release summary and [`CONTRIBUTING.md`](CONTRIBUTING.md) for the milestone workflow.

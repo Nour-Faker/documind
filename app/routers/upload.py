@@ -46,7 +46,12 @@ def _progress(upload_id: str | None, stage: str, message: str, status: str = "ru
         set_progress(upload_id, stage=stage, message=message, status=status, **extra)
 
 
-def _process_upload(filename: str, content: bytes, upload_id: str | None = None) -> UploadResponse:
+def _process_upload(
+    filename: str,
+    content: bytes,
+    upload_id: str | None = None,
+    chunk_strategy: str = "recursive",
+) -> UploadResponse:
     """Shared ingestion pipeline for synchronous and background uploads."""
     lower = filename.lower()
     try:
@@ -61,8 +66,8 @@ def _process_upload(filename: str, content: bytes, upload_id: str | None = None)
             page_count = 1
             ocr_used = False
 
-        _progress(upload_id, "chunking", "Chunking and embedding document...")
-        chunks = chunk_text(text)
+        _progress(upload_id, "chunking", f"Chunking ({chunk_strategy}) and embedding document...")
+        chunks = chunk_text(text, strategy=chunk_strategy)
         if not chunks:
             raise _UploadError(422, "No usable text chunks could be extracted from this file.")
 
@@ -78,6 +83,7 @@ def _process_upload(filename: str, content: bytes, upload_id: str | None = None)
                 file_type=file_type,
                 pages=page_count,
                 ocr_used=ocr_used,
+                chunk_strategy=chunk_strategy,
             )
         except ValueError as e:
             delete_upload(doc_id)
@@ -110,9 +116,9 @@ def _process_upload(filename: str, content: bytes, upload_id: str | None = None)
     )
 
 
-def _run_background_upload(job_id: str, filename: str, content: bytes) -> None:
+def _run_background_upload(job_id: str, filename: str, content: bytes, chunk_strategy: str = "recursive") -> None:
     try:
-        _process_upload(filename, content, job_id)
+        _process_upload(filename, content, job_id, chunk_strategy=chunk_strategy)
     except _UploadError as e:
         _progress(job_id, "error", e.detail, status="error")
     except Exception as e:
@@ -150,7 +156,10 @@ async def upload_pdf(
     file: UploadFile = File(...),
     upload_id: str | None = None,
     background: bool = False,
+    chunk_strategy: str = "recursive",
 ):
+    if chunk_strategy not in ("recursive", "headings"):
+        raise HTTPException(status_code=400, detail="chunk_strategy must be 'recursive' or 'headings'.")
     job_id = (upload_id or "").strip() or str(uuid4())
     content = await file.read()
     try:
@@ -169,7 +178,7 @@ async def upload_pdf(
             filename=filename,
             background=True,
         )
-        _upload_executor.submit(_run_background_upload, job_id, filename, content)
+        _upload_executor.submit(_run_background_upload, job_id, filename, content, chunk_strategy)
         return JSONResponse(
             status_code=202,
             content={
@@ -181,7 +190,7 @@ async def upload_pdf(
             },
         )
 
-    return _process_upload(filename, content, upload_id or None)
+    return _process_upload(filename, content, upload_id or None, chunk_strategy=chunk_strategy)
 
 
 def _sse(payload: dict, revision: int) -> str:
