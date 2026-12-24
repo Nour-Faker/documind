@@ -205,6 +205,15 @@ HF_CHAT_MODEL=Qwen/Qwen2.5-0.5B-Instruct
 
 Restart the API and **re-index documents** after changing embedding provider/model (vector dimensions/space change).
 
+## Web UI
+
+The single-page UI at `/` is built with vanilla HTML/CSS/JS (no frontend build step). It includes:
+- A two-step workspace (**1. Knowledge base** / **2. Ask & verify**) with live workspace stats
+- Drag-and-drop upload with real stage progress (SSE + polling fallback)
+- Session management, streaming controls, grounding badge, and copy/export actions
+- Expandable source cards with scoring explanations and page-level links
+- Light/dark themes, responsive layout, focus rings, and keyboard shortcuts (`Ctrl/Cmd+Enter`, `Esc`)
+
 ## API endpoints
 
 - `POST /api/v1/upload` - upload and index a PDF/TXT/MD file (optional `?upload_id=` and `?background=true`)
@@ -341,6 +350,7 @@ This repo is intentionally built as milestones (branches + commits):
 - Step 31: real server-side upload progress (SSE + status endpoint)
 - Step 32: background ingestion + durable upload jobs (SQLite, reconnect-safe SSE)
 - Step 33: retrieval-aware evaluation metrics + copyable source page links
+- Step 34: redesigned responsive UI/UX with light/dark themes and design tokens
 
 See the full log in `docs/TRACEABILITY.md`.
 
