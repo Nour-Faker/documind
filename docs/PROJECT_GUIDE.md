@@ -2,6 +2,7 @@
 
 This guide is the practical "how to run and understand" companion to:
 - `README.md` (overview)
+- `docs/DEMO.md` (scripted 5-minute demo walkthrough)
 - `docs/ARCHITECTURE.md` (system design)
 - `docs/LEARNING.md` (tool-by-tool learning guide)
 - `docs/TRACEABILITY.md` (step-by-step milestone log)

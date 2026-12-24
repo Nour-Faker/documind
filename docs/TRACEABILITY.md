@@ -45,6 +45,7 @@ This repo is intentionally built step by step so you can follow how a simple RAG
 | 32. Background ingestion | Durable SQLite upload jobs, 202 background mode, reconnect-safe SSE | `step/32-background-upload-jobs` | `1db2e78` | Done |
 | 33. Eval metrics & source link | Retrieval-aware metrics (recall@k/MRR), extended gold set, copy source page link | `step/33-eval-metrics-source-link` | `f517de8` | Done |
 | 34. UI/UX redesign | Responsive design system, light/dark themes, stats bar, toasts, accessible controls | `step/34-ui-ux-redesign` | `5f4acff` | Done |
+| 35. Demo kit & repo polish | Scripted demo, curated samples, screenshots, LICENSE/CONTRIBUTING/CHANGELOG, badges, CI JS check | `step/35-demo-kit-github-polish` | `f9f7e10` | Done |
 
 ## What each step means (learning)
 
@@ -211,6 +212,11 @@ This repo is intentionally built step by step so you can follow how a simple RAG
 **Human problem:** the demo interface looked dated and did not make the grounded workflow obvious at a glance.
 **RAG/engineering concepts:** design tokens, visual hierarchy, responsive layout, light/dark theming, accessible status announcements.
 **Key additions:** redesigned `app/static/index.html` with hero, live stats, two-step workspace, dropzone, stage checklist, toasts, theme toggle, and accessible focus styles; all existing DOM IDs, JS handlers, and API contracts preserved.
+
+### Step 35 - Demo kit & GitHub presentation polish
+**Human problem:** a strong local-first project needs a clear story, reproducible demo, and polished repository presentation for GitHub visitors.
+**RAG/engineering concepts:** demo scripting, negative grounding cases, visual documentation, CI hygiene, open-source repo conventions.
+**Key additions:** `docs/DEMO.md`, `demo/` sample documents, `docs/images/` screenshots, `LICENSE`, `CONTRIBUTING.md`, `CHANGELOG.md`, README badges/preview/Docker notes, and UI JS syntax check in CI.
 
 ## Branch / milestone convention
 
