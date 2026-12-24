@@ -47,7 +47,7 @@ This repo is intentionally built step by step so you can follow how a simple RAG
 | 34. UI/UX redesign | Responsive design system, light/dark themes, stats bar, toasts, accessible controls | `step/34-ui-ux-redesign` | `5f4acff` | Done |
 | 35. Demo kit & repo polish | Scripted demo, curated samples, screenshots, LICENSE/CONTRIBUTING/CHANGELOG, badges, CI JS check | `step/35-demo-kit-github-polish` | `f9f7e10` | Done |
 | 36. Stage timing | Request-scoped timing for validate/retrieve/rerank/generate in API, SSE meta/done, and UI | `step/36-stage-timing` | `edfc0e3` | Done |
-| 37. Heading-aware chunking & A/B eval | Optional `chunk_strategy=headings`, metadata, `eval/compare_chunking.py`, UI selector | `step/37-heading-chunking-ab` | _pending_ | In progress |
+| 37. Heading-aware chunking & A/B eval | Optional `chunk_strategy=headings`, metadata, `eval/compare_chunking.py`, UI selector | `step/37-heading-chunking-ab` | `ef683a0` | Done |
 
 ## What each step means (learning)
 
