@@ -92,6 +92,17 @@ class SessionListResponse(BaseModel):
     sessions: List[ChatSessionModel]
 
 
+class StageTiming(BaseModel):
+    stage: str = Field(..., description="Pipeline stage name (e.g. validate, retrieve, rerank, generate).")
+    ms: float = Field(..., description="Elapsed wall-clock time for this stage in milliseconds.")
+
+
+class AskTiming(BaseModel):
+    stages: List[StageTiming] = Field(default_factory=list)
+    first_token_ms: Optional[float] = Field(None, description="Time to first streamed token in milliseconds.")
+    total_ms: float = Field(0.0, description="Total measured pipeline time in milliseconds.")
+
+
 class AskResponse(BaseModel):
     answer: str
     sources: List[SourceChunk]
@@ -104,6 +115,10 @@ class AskResponse(BaseModel):
     retrieval_mode: str = "hybrid"
     session_id: Optional[str] = None
     chat_history: List[ChatMessageModel] = Field(default_factory=list)
+    timing: Optional[AskTiming] = Field(
+        None,
+        description="Optional additive per-stage timing breakdown for observability.",
+    )
 
 
 class UploadResponse(BaseModel):
